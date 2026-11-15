@@ -59,3 +59,25 @@ C has the heaviest module, so A and B, who finish earlier, help with
 - Everyone works on their own branch, then opens a pull request to `main`.
 - The reviewer from the table above approves the PR before merging.
 - Run `python -m pytest` before every PR.
+
+## What Task A gives you (ready to use)
+
+```python
+from inventory.config import load_and_validate
+from inventory.validation import validate_inputs
+
+config = load_and_validate(Path("config/storage.toml"))
+products, sales = validate_inputs(config["paths"]["products"],
+                                  config["paths"]["historical_sales"],
+                                  config["paths"]["output_directory"] / "validation_report.txt")
+```
+
+- **config** keys: `paths` (`products`, `historical_sales`, `database`, `output_directory`,
+  all absolute `Path`s), `days`, `seed`, `currency`, `holding_cost_per_unit_per_day` (euros),
+  `fixed_order_cost` (euros), `policies` → `fixed_quantity` {`threshold`, `quantity`} and
+  `order_up_to` {`threshold`, `target`}, `extension`, `storage` {`capacity_units`,
+  `allocation_rules`} (or `None` for core.toml), `config_path`.
+- **products**: `{"P001": {"name", "category", "purchase_cost", "selling_price", "initial_stock"}}`,
+  money in **integer cents** (Notebook cost = 120).
+- **sales**: list of `(datetime.date, product_id, units_sold)` tuples, 720 for the sample data.
+- To add your command, edit the `TODO` in `main.py`. `validate` already runs first every time.
