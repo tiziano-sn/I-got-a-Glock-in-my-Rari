@@ -8,7 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from inventory.config import ConfigError, load_and_validate, load_config, validate_config
+from inventory.config import (
+    ConfigError,
+    load_and_validate,
+    load_config,
+    validate_config,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 STORAGE_TOML = ROOT / "config" / "storage.toml"
@@ -26,6 +31,7 @@ def assert_rejected(raw: dict, expected_words: str) -> None:
 
 
 # --- valid configuration ---------------------------------------------------
+
 
 def test_storage_config_is_valid():
     config = load_and_validate(STORAGE_TOML)
@@ -51,6 +57,7 @@ def test_core_config_needs_no_storage_section():
 
 
 # --- invalid configuration -------------------------------------------------
+
 
 def test_zero_days_is_rejected():
     with pytest.raises(ConfigError, match="days"):
@@ -113,7 +120,7 @@ def test_target_below_threshold_is_rejected():
 
 def test_target_equal_to_threshold_is_allowed():
     raw = load_raw_storage_config()
-    raw["policies"]["order_up_to"]["target"] = 20   # same as the threshold
+    raw["policies"]["order_up_to"]["target"] = 20  # same as the threshold
     config = validate_config(raw, STORAGE_TOML)
     assert config["policies"]["order_up_to"]["target"] == 20
 

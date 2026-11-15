@@ -12,8 +12,8 @@ Relative paths in [files] are resolved against the folder that contains the
 TOML file, not the folder you run the program from.
 """
 
-from pathlib import Path
 import tomllib
+from pathlib import Path
 
 # The extensions this application supports. "" = core only (for development).
 ALLOWED_EXTENSIONS = {"", "storage"}
@@ -34,14 +34,15 @@ def load_config(path: Path) -> dict:
         with path.open("rb") as file:
             return tomllib.load(file)
     except FileNotFoundError:
-        raise ConfigError(f"Configuration file not found: {path}")
+        raise ConfigError(f"Configuration file not found: {path}") from None
     except tomllib.TOMLDecodeError as error:
-        raise ConfigError(f"{path.name} is not valid TOML: {error}")
+        raise ConfigError(f"{path.name} is not valid TOML: {error}") from error
 
 
 # ---------------------------------------------------------------------------
 # Small helpers: each one checks a single thing and gives a clear message.
 # ---------------------------------------------------------------------------
+
 
 def _get_section(config: dict, name: str) -> dict:
     """Return the section [name] (e.g. "costs"), or raise if it is missing."""
@@ -58,9 +59,7 @@ def _get(section: dict, key: str, expected_type, section_name: str):
     value = section[key]
     # In Python, True and False count as ints, so reject booleans explicitly.
     if isinstance(value, bool) or not isinstance(value, expected_type):
-        raise ConfigError(
-            f"[{section_name}] {key} has the wrong type: got {value!r}"
-        )
+        raise ConfigError(f"[{section_name}] {key} has the wrong type: got {value!r}")
     return value
 
 
@@ -83,6 +82,7 @@ def _get_non_negative_number(section: dict, key: str, section_name: str) -> floa
 # ---------------------------------------------------------------------------
 # The main validation function.
 # ---------------------------------------------------------------------------
+
 
 def validate_config(config: dict, config_path: Path) -> dict:
     """Check every setting and return a clean, effective configuration.
@@ -144,7 +144,9 @@ def validate_config(config: dict, config_path: Path) -> dict:
         capacity = _get_int(storage_section, "capacity_units", "storage", minimum=1)
         rules = _get(storage_section, "allocation_rules", list, "storage")
         if len(rules) < 2:
-            raise ConfigError("[storage] allocation_rules needs at least 2 rules to compare")
+            raise ConfigError(
+                "[storage] allocation_rules needs at least 2 rules to compare"
+            )
         if len(set(rules)) != len(rules):
             raise ConfigError("[storage] allocation_rules contains a rule twice")
         for rule in rules:
@@ -166,7 +168,10 @@ def validate_config(config: dict, config_path: Path) -> dict:
         "holding_cost_per_unit_per_day": holding_cost,
         "fixed_order_cost": order_cost,
         "policies": {
-            "fixed_quantity": {"threshold": fixed_threshold, "quantity": fixed_quantity},
+            "fixed_quantity": {
+                "threshold": fixed_threshold,
+                "quantity": fixed_quantity,
+            },
             "order_up_to": {"threshold": up_to_threshold, "target": up_to_target},
         },
         "extension": selected,
