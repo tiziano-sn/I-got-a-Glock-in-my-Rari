@@ -2,3 +2,7 @@
 # Install with:  python -m pip install -r requirements.txt
 numpy==2.5.4
 pytest==9.2.0
+# Development checks (see .pre-commit-config.yaml)
+mypy==2.4.1
+pre-commit==4.7.0
+ruff==0.17.5
