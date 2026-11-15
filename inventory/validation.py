@@ -25,7 +25,12 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 PRODUCT_COLUMNS = [
-    "product_id", "name", "category", "purchase_cost", "selling_price", "initial_stock",
+    "product_id",
+    "name",
+    "category",
+    "purchase_cost",
+    "selling_price",
+    "initial_stock",
 ]
 SALES_COLUMNS = ["date", "product_id", "units_sold"]
 MINIMUM_HISTORY_DAYS = 30
@@ -39,12 +44,13 @@ class ValidationError(Exception):
 # 2b. Converters: turn one text value into a number, or raise ValueError.
 # ---------------------------------------------------------------------------
 
+
 def parse_cents(text: str) -> int:
     """Convert a positive amount like '1.20' to integer cents (120)."""
     try:
         cents = Decimal(text) * 100
     except InvalidOperation:
-        raise ValueError(f"'{text}' is not a valid money amount")
+        raise ValueError(f"'{text}' is not a valid money amount") from None
     if not cents.is_finite() or cents != cents.to_integral_value():
         raise ValueError(f"'{text}' must be a number with at most 2 decimals")
     if cents <= 0:
@@ -57,7 +63,7 @@ def parse_non_negative_int(text: str) -> int:
     try:
         value = int(text)
     except ValueError:
-        raise ValueError(f"'{text}' is not a whole number")
+        raise ValueError(f"'{text}' is not a whole number") from None
     if value < 0:
         raise ValueError(f"'{text}' is negative")
     return value
@@ -67,7 +73,10 @@ def parse_non_negative_int(text: str) -> int:
 # Helper: open a CSV file and check its header row.
 # ---------------------------------------------------------------------------
 
-def _read_csv_rows(path: Path, expected_columns: list[str], errors: list[str]) -> list[dict]:
+
+def _read_csv_rows(
+    path: Path, expected_columns: list[str], errors: list[str]
+) -> list[dict]:
     """Return the rows of a CSV file as dictionaries.
 
     Problems (missing file, wrong header) are added to `errors` and an empty
@@ -94,11 +103,12 @@ def _read_csv_rows(path: Path, expected_columns: list[str], errors: list[str]) -
 # 2c. Products
 # ---------------------------------------------------------------------------
 
+
 def read_products(path: Path) -> tuple[dict, list[str]]:
     """Read the product catalogue. Returns (products, errors)."""
     errors: list[str] = []
     products: dict[str, dict] = {}
-    seen_ids: set[str] = set()   # a set, because we only care "seen or not"
+    seen_ids: set[str] = set()  # a set, because we only care "seen or not"
 
     rows = _read_csv_rows(path, PRODUCT_COLUMNS, errors)
     # Row 1 is the header, so the first data row is row 2.
@@ -153,6 +163,7 @@ def read_products(path: Path) -> tuple[dict, list[str]]:
 # 2d. Historical sales
 # ---------------------------------------------------------------------------
 
+
 def read_sales(path: Path, products: dict) -> tuple[list[tuple], list[str]]:
     """Read the historical daily sales. Returns (sales, errors)."""
     errors: list[str] = []
@@ -169,7 +180,9 @@ def read_sales(path: Path, products: dict) -> tuple[list[tuple], list[str]]:
             sale_date = date.fromisoformat(date_text)
         except ValueError:
             sale_date = None
-            row_errors.append(f"{where}: date '{date_text}' is not a valid YYYY-MM-DD date")
+            row_errors.append(
+                f"{where}: date '{date_text}' is not a valid YYYY-MM-DD date"
+            )
 
         product_id = (row["product_id"] or "").strip()
         if product_id not in products:
@@ -192,6 +205,8 @@ def read_sales(path: Path, products: dict) -> tuple[list[tuple], list[str]]:
         if row_errors:
             errors.extend(row_errors)
         else:
+            # No row errors means both fields parsed, so neither is None.
+            assert sale_date is not None and units is not None
             sales.append((sale_date, product_id, units))
 
     return sales, errors
@@ -201,10 +216,11 @@ def read_sales(path: Path, products: dict) -> tuple[list[tuple], list[str]]:
 # 2e. Completeness: every product needs a row for every day.
 # ---------------------------------------------------------------------------
 
+
 def check_completeness(sales: list[tuple], products: dict) -> list[str]:
     """Check for missing product-date pairs and a long enough history."""
     if not products:
-        return []   # the catalogue problem is already reported
+        return []  # the catalogue problem is already reported
     if not sales:
         return ["historical_sales: no valid sales records found"]
 
@@ -224,13 +240,16 @@ def check_completeness(sales: list[tuple], products: dict) -> list[str]:
     for product_id in sorted(products):
         for day in all_days:
             if (day, product_id) not in existing_pairs:
-                errors.append(f"historical_sales: missing record for {product_id} on {day}")
+                errors.append(
+                    f"historical_sales: missing record for {product_id} on {day}"
+                )
     return errors
 
 
 # ---------------------------------------------------------------------------
 # 2f. Report
 # ---------------------------------------------------------------------------
+
 
 def write_validation_report(path: Path, errors: list[str]) -> None:
     """Write validation_report.txt (always, also when everything is valid)."""
@@ -251,6 +270,7 @@ def write_validation_report(path: Path, errors: list[str]) -> None:
 # 2g. The single entry point used by main.py
 # ---------------------------------------------------------------------------
 
+
 def validate_inputs(
     products_path: Path, sales_path: Path, report_path: Path
 ) -> tuple[dict, list[tuple]]:
@@ -263,7 +283,9 @@ def validate_inputs(
     if errors:
         # With a broken catalogue, every sale of a rejected product would also
         # look like an "unknown product", which would only add noise.
-        errors.append(f"{sales_path.name} was not checked because the catalogue is invalid")
+        errors.append(
+            f"{sales_path.name} was not checked because the catalogue is invalid"
+        )
     else:
         sales, sale_errors = read_sales(sales_path, products)
         errors += sale_errors
@@ -271,5 +293,7 @@ def validate_inputs(
 
     write_validation_report(report_path, errors)
     if errors:
-        raise ValidationError(f"{len(errors)} input problem(s) found, see {report_path}")
+        raise ValidationError(
+            f"{len(errors)} input problem(s) found, see {report_path}"
+        )
     return products, sales

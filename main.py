@@ -14,8 +14,8 @@ as a clear message, and turned into exit code 1.
 """
 
 import argparse
-from pathlib import Path
 import sys
+from pathlib import Path
 
 from inventory.config import ConfigError, load_and_validate
 from inventory.validation import ValidationError, validate_inputs
@@ -59,7 +59,9 @@ def main() -> int:
         print(f"Configuration: {config['config_path'].name} (seed {config['seed']})")
 
         # Every command needs valid input, so validation always runs first.
-        products, sales = run_validate(config)
+        # The later steps (Persons B, C, D) will use the returned
+        # (products, sales); until then the result is not needed.
+        run_validate(config)
 
         if args.command in ("import", "summary", "simulate", "all"):
             # TODO (Persons B, C, D): call database / simulation / reporting here.

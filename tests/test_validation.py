@@ -34,7 +34,10 @@ def report_after_failure(products_path: Path, sales_path: Path, tmp_path: Path) 
 
 # --- converters --------------------------------------------------------------
 
-@pytest.mark.parametrize("text, cents", [("1.20", 120), ("2.5", 250), ("3", 300), ("0.01", 1)])
+
+@pytest.mark.parametrize(
+    "text, cents", [("1.20", 120), ("2.5", 250), ("3", 300), ("0.01", 1)]
+)
 def test_parse_cents_valid(text, cents):
     assert parse_cents(text) == cents
 
@@ -47,7 +50,7 @@ def test_parse_cents_invalid(text):
 
 def test_parse_non_negative_int():
     assert parse_non_negative_int("8") == 8
-    assert parse_non_negative_int("0") == 0      # zero sales is allowed
+    assert parse_non_negative_int("0") == 0  # zero sales is allowed
     for bad in ["-1", "1.5", "abc", ""]:
         with pytest.raises(ValueError):
             parse_non_negative_int(bad)
@@ -55,20 +58,25 @@ def test_parse_non_negative_int():
 
 # --- the valid sample data ---------------------------------------------------
 
+
 def test_real_data_is_valid(tmp_path):
     report = tmp_path / "validation_report.txt"
     products, sales = validate_inputs(PRODUCTS, SALES, report)
     assert len(products) == 8
     assert len(sales) == 720
     assert products["P001"] == {
-        "name": "Notebook", "category": "Stationery",
-        "purchase_cost": 120, "selling_price": 250, "initial_stock": 40,
+        "name": "Notebook",
+        "category": "Stationery",
+        "purchase_cost": 120,
+        "selling_price": 250,
+        "initial_stock": 40,
     }
     assert sales[0] == (date(2026, 1, 1), "P001", 9)
     assert report.read_text(encoding="utf-8").startswith("VALIDATION RESULT: VALID")
 
 
 # --- the professor's invalid files (validation/README.txt) -------------------
+
 
 def test_negative_quantity_is_reported(tmp_path):
     text = report_after_failure(PRODUCTS, BAD / "sales_negative_quantity.csv", tmp_path)
@@ -99,6 +107,7 @@ def test_zero_cost_product_is_reported(tmp_path):
 
 # --- other malformed input ---------------------------------------------------
 
+
 def test_missing_file_is_reported(tmp_path):
     text = report_after_failure(PRODUCTS, tmp_path / "nope.csv", tmp_path)
     assert "File not found" in text
@@ -121,21 +130,23 @@ def test_duplicate_product_id_and_several_errors_on_one_row(tmp_path):
         encoding="utf-8",
     )
     products, errors = read_products(bad)
-    assert list(products) == ["P001"]          # only the valid first row is kept
+    assert list(products) == ["P001"]  # only the valid first row is kept
     assert any("duplicate product_id 'P001'" in e for e in errors)
     assert any("row 3: purchase_cost" in e for e in errors)
-    assert any("row 3: initial_stock" in e for e in errors)   # not hidden by the first error
+    assert any(
+        "row 3: initial_stock" in e for e in errors
+    )  # not hidden by the first error
 
 
 def test_history_shorter_than_30_days_is_reported():
-    products = {"P001": {}}
-    sales = [(date(2026, 1, day), "P001", 0) for day in range(1, 11)]   # 10 days
+    products: dict[str, dict] = {"P001": {}}
+    sales = [(date(2026, 1, day), "P001", 0) for day in range(1, 11)]  # 10 days
     errors = check_completeness(sales, products)
     assert any("only 10 days" in e for e in errors)
 
 
 def test_zero_sales_history_is_valid():
     """Zero-activity case: 30 days of explicit zero sales is complete and valid."""
-    products = {"P001": {}}
+    products: dict[str, dict] = {"P001": {}}
     sales = [(date(2026, 1, day), "P001", 0) for day in range(1, 31)]
     assert check_completeness(sales, products) == []
