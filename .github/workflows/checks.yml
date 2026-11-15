@@ -1,0 +1,35 @@
+# Runs the same checks as .pre-commit-config.yaml on GitHub, for every push to
+# main and every pull request into main. A red cross on the pull request means
+# a check failed: fix it on your branch before merging.
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  pre-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      # One step per check, so the GitHub page shows which one failed.
+      - name: File hygiene checks
+        run: |
+          for hook in check-toml check-yaml check-merge-conflict end-of-file-fixer trailing-whitespace; do
+            pre-commit run "$hook" --all-files --show-diff-on-failure
+          done
+      - name: Lint (ruff)
+        run: python -m ruff check .
+      - name: Format check (ruff)
+        run: python -m ruff format --check --diff .
+      - name: Type check (mypy)
+        run: python -m mypy inventory main.py tests
+      - name: Unit tests (pytest)
+        run: pre-commit run pytest --all-files
