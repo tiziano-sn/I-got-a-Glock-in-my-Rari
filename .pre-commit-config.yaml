@@ -1,0 +1,65 @@
+# Pre-commit checks: run automatically before every `git commit`.
+#
+# One-time setup (each team member, once per computer):
+#     python -m pip install -r requirements.txt
+#     pre-commit install
+#
+# Run all checks by hand on the whole project:
+#     pre-commit run --all-files
+#
+# If a check fails, the commit is stopped: fix the problem, `git add` again,
+# and commit again. The same checks also run on GitHub for every pull request
+# to main (.github/workflows/checks.yml), so main only receives checked code.
+#
+# The hooks use the ruff, mypy and pytest installed from requirements.txt
+# ("language: system"), so everyone checks with the same pinned versions.
+
+repos:
+  # Small hygiene checks on the files themselves.
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-toml            # config/*.toml must be valid TOML
+      - id: check-yaml
+      - id: check-merge-conflict  # no leftover <<<<<<< markers
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+
+  - repo: local
+    hooks:
+      # Linter: finds likely bugs and style problems (unused imports,
+      # undefined names, unsorted imports...). Fixes what it safely can;
+      # if it changed files, `git add` them and commit again.
+      - id: ruff-lint
+        name: ruff (linter)
+        entry: python -m ruff check --fix
+        language: system
+        types: [python]
+
+      # Formatter: rewrites the code in one consistent style, so nobody
+      # has to argue about spaces and quotes.
+      - id: ruff-format
+        name: ruff (formatter)
+        entry: python -m ruff format
+        language: system
+        types_or: [python, markdown]  # same files as CI's `ruff format .`
+
+      # Type checker: checks that the type hints and the code agree,
+      # e.g. that a function declared "-> int" never returns a string.
+      - id: mypy
+        name: mypy (type checker)
+        entry: python -m mypy
+        args: [inventory, main.py, tests]
+        language: system
+        types: [python]
+        pass_filenames: false
+
+      # All unit tests. Exit code 5 means "no tests found yet" (only empty
+      # test files exist at the start of the project), which is not a failure.
+      - id: pytest
+        name: pytest (all unit tests)
+        entry: python -c "import sys, pytest; code = pytest.main(['-q']); sys.exit(0 if code == 5 else code)"
+        language: system
+        pass_filenames: false
+        always_run: true
