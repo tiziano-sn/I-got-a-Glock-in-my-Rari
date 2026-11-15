@@ -1,0 +1,5 @@
+# Generated database (recreate it with main.py)
+working/*.sqlite
+__pycache__/
+.pytest_cache/
+# results/ is NOT ignored: the submission must include representative outputs.
