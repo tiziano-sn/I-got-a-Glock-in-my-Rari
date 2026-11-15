@@ -43,7 +43,7 @@ repos:
         name: ruff (formatter)
         entry: python -m ruff format
         language: system
-        types: [python]
+        types_or: [python, markdown]  # same files as CI's `ruff format .`
 
       # Type checker: checks that the type hints and the code agree,
       # e.g. that a function declared "-> int" never returns a string.
