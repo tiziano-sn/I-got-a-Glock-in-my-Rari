@@ -1,0 +1,8 @@
+# Settings for the Ruff linter and formatter (run by pre-commit).
+target-version = "py311"
+line-length = 88
+
+[lint]
+# E/W: style errors, F: real bugs (unused imports, undefined names),
+# I: sorted imports, B: common bug patterns, UP: modern Python syntax.
+select = ["E", "W", "F", "I", "B", "UP"]

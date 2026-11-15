@@ -6,9 +6,9 @@ CSV values are still strings; conversion and validation are the next step.
 
 import argparse
 import csv
-from pathlib import Path
 import sys
 import tomllib
+from pathlib import Path
 
 
 def load_config(path: Path) -> dict:
@@ -42,9 +42,7 @@ def main() -> int:
         config = load_config(config_path)
 
         # Resolve the CSV paths relative to the TOML file's folder.
-        products_path = (
-            config_path.parent / config["files"]["products"]
-        ).resolve()
+        products_path = (config_path.parent / config["files"]["products"]).resolve()
         sales_path = (
             config_path.parent / config["files"]["historical_sales"]
         ).resolve()
