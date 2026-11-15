@@ -67,9 +67,11 @@ from inventory.config import load_and_validate
 from inventory.validation import validate_inputs
 
 config = load_and_validate(Path("config/storage.toml"))
-products, sales = validate_inputs(config["paths"]["products"],
-                                  config["paths"]["historical_sales"],
-                                  config["paths"]["output_directory"] / "validation_report.txt")
+products, sales = validate_inputs(
+    config["paths"]["products"],
+    config["paths"]["historical_sales"],
+    config["paths"]["output_directory"] / "validation_report.txt",
+)
 ```
 
 - **config** keys: `paths` (`products`, `historical_sales`, `database`, `output_directory`,
