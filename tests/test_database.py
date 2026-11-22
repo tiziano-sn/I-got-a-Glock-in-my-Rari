@@ -1,4 +1,4 @@
-"""Tests for inventory/database.py.              OWNER: Person B
+"""Tests for inventory/database.py.              OWNER: Isabel
 
 Use a temporary database (pytest's tmp_path), never working/inventory.sqlite.
 [ ] importing historical_sales.csv twice still gives 720 rows, same totals

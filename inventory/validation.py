@@ -1,4 +1,4 @@
-"""Read and validate products.csv and historical_sales.csv.   OWNER: Person A
+"""Read and validate products.csv and historical_sales.csv.   OWNER: Matthew
 
 Spec: "Student specifications: input and SQL" + "Validation and persistence".
 

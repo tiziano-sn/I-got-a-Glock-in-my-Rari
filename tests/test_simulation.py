@@ -1,4 +1,4 @@
-"""Tests for inventory/simulation.py and demand.py.   OWNER: Person C
+"""Tests for inventory/simulation.py and demand.py.   OWNER: Tiziano
 
 Expected numbers come from the paper example in conftest.py.
 """

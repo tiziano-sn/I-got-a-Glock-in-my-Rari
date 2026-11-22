@@ -1,4 +1,4 @@
-"""Tests for inventory/policies.py.              OWNER: Person C"""
+"""Tests for inventory/policies.py.              OWNER: Tiziano"""
 
 import numpy as np
 import pytest

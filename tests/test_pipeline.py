@@ -128,8 +128,9 @@ def test_initial_stock_above_capacity_is_rejected(project: Path) -> None:
     project.write_text(
         text.replace("capacity_units = 300", "capacity_units = 10"), encoding="utf-8"
     )
+    config, products, _sales = load(project)
     with pytest.raises(ValueError, match="exceeds storage capacity"):
-        simulate_once(project)
+        pipeline.check_capacity(config, products)
 
 
 def run_cli(config_path: Path, command: str) -> subprocess.CompletedProcess:

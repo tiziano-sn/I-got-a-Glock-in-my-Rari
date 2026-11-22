@@ -15,7 +15,6 @@ comparison share the SAME demand array, so differences come from the policy
 and the allocation rule, not from random luck.
 """
 
-import json
 import sqlite3
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
@@ -69,19 +68,20 @@ def import_data(
     Re-importing unchanged records inserts nothing. A record that conflicts
     with a stored one raises ValueError and the whole import is rolled back.
     """
+    # Dicts keyed by column name: clearer than positional tuples.
     product_rows = [
-        (
-            product_id,
-            product["name"],
-            product["category"],
-            product["purchase_cost"],
-            product["selling_price"],
-            product["initial_stock"],
-        )
+        {
+            "product_id": product_id,
+            "name": product["name"],
+            "category": product["category"],
+            "purchase_cost_cents": product["purchase_cost"],
+            "selling_price_cents": product["selling_price"],
+            "initial_stock": product["initial_stock"],
+        }
         for product_id, product in sorted(products.items())
     ]
     sale_rows = [
-        (sale_date.isoformat(), product_id, units)
+        {"date": sale_date.isoformat(), "product_id": product_id, "units_sold": units}
         for sale_date, product_id, units in sales
     ]
     new_products = database.import_products(connection, product_rows)
@@ -117,24 +117,21 @@ def write_summaries(
     return path
 
 
-def effective_config_json(config: dict, scenario: str, policy: str) -> str:
-    """The configuration that produced one run, as JSON for the database."""
-    return json.dumps(
-        {
-            "config_file": str(config["config_path"]),
-            "days": config["days"],
-            "seed": config["seed"],
-            "currency": config["currency"],
-            "demand_model": config["demand_model"],
-            "holding_cost_per_unit_per_day": config["holding_cost_per_unit_per_day"],
-            "fixed_order_cost": config["fixed_order_cost"],
-            "policy": policy,
-            "policy_parameters": config["policies"][policy],
-            "scenario": scenario,
-            "storage": config["storage"],
-        },
-        sort_keys=True,
-    )
+def effective_config(config: dict, scenario: str, policy: str) -> dict:
+    """The configuration that produced one run (stored as JSON with the run)."""
+    return {
+        "config_file": str(config["config_path"]),
+        "days": config["days"],
+        "seed": config["seed"],
+        "currency": config["currency"],
+        "demand_model": config["demand_model"],
+        "holding_cost_per_unit_per_day": config["holding_cost_per_unit_per_day"],
+        "fixed_order_cost": config["fixed_order_cost"],
+        "policy": policy,
+        "policy_parameters": config["policies"][policy],
+        "scenario": scenario,
+        "storage": config["storage"],
+    }
 
 
 def scenarios(config: dict) -> list[str]:
@@ -153,11 +150,9 @@ def run_comparison(
     Every run is saved to the database (appended, with a new run_id).
     Returns (comparisons, daily) where comparisons hold one summarise()
     result per run and daily holds the per-day rows of all runs.
+    Call check_capacity first (main.py does so before importing anything).
     """
     storage = config["storage"]
-    if storage is not None:
-        # Spec: reject initial stock that does not fit before simulating.
-        check_initial_stock(products, storage["capacity_units"])
 
     means = database.mean_daily_demand(connection)
     missing = set(products) - set(means)
@@ -187,7 +182,7 @@ def run_comparison(
                     "policy": policy_name,
                     "scenario": scenario,
                     "seed": config["seed"],
-                    "config_json": effective_config_json(config, scenario, policy_name),
+                    "config": effective_config(config, scenario, policy_name),
                 },
                 rows,
             )

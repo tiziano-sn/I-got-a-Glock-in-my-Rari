@@ -1,7 +1,7 @@
 run_id,created_at,policy,scenario,seed,units_sold,units_lost,revenue,cogs,holding_cost,order_cost,operating_result
-1,2026-11-22 15:59:52,fixed_quantity,unconstrained,2026,2655,0,5523.10,2365.50,325.40,68.00,2764.20
-2,2026-11-22 15:59:52,fixed_quantity,storage:product_id_ascending,2026,2646,9,5517.70,2363.70,297.52,86.00,2770.48
-3,2026-11-22 15:59:52,fixed_quantity,storage:unit_margin_descending,2026,2565,90,5468.50,2347.20,299.94,83.00,2738.36
-4,2026-11-22 15:59:52,order_up_to,unconstrained,2026,2655,0,5523.10,2365.50,354.34,57.00,2746.26
-5,2026-11-22 15:59:52,order_up_to,storage:product_id_ascending,2026,2640,15,5511.10,2361.00,304.10,71.00,2775.00
-6,2026-11-22 15:59:52,order_up_to,storage:unit_margin_descending,2026,2484,171,5409.30,2325.70,304.76,68.00,2710.84
+1,2026-11-22 16:04:21,fixed_quantity,unconstrained,2026,2655,0,5523.10,2365.50,325.40,68.00,2764.20
+2,2026-11-22 16:04:21,fixed_quantity,storage:product_id_ascending,2026,2646,9,5517.70,2363.70,297.52,86.00,2770.48
+3,2026-11-22 16:04:21,fixed_quantity,storage:unit_margin_descending,2026,2565,90,5468.50,2347.20,299.94,83.00,2738.36
+4,2026-11-22 16:04:21,order_up_to,unconstrained,2026,2655,0,5523.10,2365.50,354.34,57.00,2746.26
+5,2026-11-22 16:04:21,order_up_to,storage:product_id_ascending,2026,2640,15,5511.10,2361.00,304.10,71.00,2775.00
+6,2026-11-22 16:04:21,order_up_to,storage:unit_margin_descending,2026,2484,171,5409.30,2325.70,304.76,68.00,2710.84

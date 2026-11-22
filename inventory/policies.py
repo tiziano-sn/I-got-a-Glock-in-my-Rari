@@ -1,4 +1,4 @@
-"""Replenishment policies: one base class + two subclasses.   OWNER: Person C
+"""Replenishment policies: one base class + two subclasses.   OWNER: Tiziano
 
 The base class owns the shared rule (order only when stock is STRICTLY
 below the threshold). Each subclass only says HOW MUCH to order. The engine

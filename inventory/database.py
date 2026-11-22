@@ -94,48 +94,28 @@ def create_tables(connection: sqlite3.Connection) -> None:
             connection.execute(statement)
 
 
-def _to_product_tuple(row: Any) -> tuple[str, str, str, int, int, int]:
-    """Normalize a product dict, object, or 6-tuple into table column order."""
-    if isinstance(row, Mapping):
-        return (
-            str(row["product_id"]),
-            str(row["name"]),
-            str(row["category"]),
-            int(row["purchase_cost_cents"]),
-            int(row["selling_price_cents"]),
-            int(row["initial_stock"]),
-        )
-    if hasattr(row, "product_id"):
-        return (
-            str(row.product_id),
-            str(row.name),
-            str(row.category),
-            int(row.purchase_cost_cents),
-            int(row.selling_price_cents),
-            int(row.initial_stock),
-        )
-    product_id, name, category, cost_cents, price_cents, stock = row
+def _to_product_tuple(
+    product: Mapping[str, Any],
+) -> tuple[str, str, str, int, int, int]:
+    """Put one product dict into the products table's column order."""
     return (
-        str(product_id),
-        str(name),
-        str(category),
-        int(cost_cents),
-        int(price_cents),
-        int(stock),
+        str(product["product_id"]),
+        str(product["name"]),
+        str(product["category"]),
+        int(product["purchase_cost_cents"]),
+        int(product["selling_price_cents"]),
+        int(product["initial_stock"]),
     )
 
 
-def _to_sale_tuple(row: Any) -> tuple[str, str, int]:
-    """Normalize a sales dict, object or 3-tuple to (date, product_id, units_sold)."""
-    if isinstance(row, Mapping):
-        return (str(row["date"]), str(row["product_id"]), int(row["units_sold"]))
-    if hasattr(row, "date"):
-        return (str(row.date), str(row.product_id), int(row.units_sold))
-    sale_date, product_id, units_sold = row
-    return (str(sale_date), str(product_id), int(units_sold))
+def _to_sale_tuple(sale: Mapping[str, Any]) -> tuple[str, str, int]:
+    """Put one sales dict into (date, product_id, units_sold) order."""
+    return (str(sale["date"]), str(sale["product_id"]), int(sale["units_sold"]))
 
 
-def import_products(connection: sqlite3.Connection, products: Iterable[Any]) -> int:
+def import_products(
+    connection: sqlite3.Connection, products: Iterable[Mapping[str, Any]]
+) -> int:
     """Import products in one transaction. Returns count of newly inserted rows."""
     if connection.in_transaction:
         raise RuntimeError("Finish active transaction before calling import_products.")
@@ -181,7 +161,9 @@ def import_products(connection: sqlite3.Connection, products: Iterable[Any]) -> 
     return inserted
 
 
-def import_sales(connection: sqlite3.Connection, sales: Iterable[Any]) -> int:
+def import_sales(
+    connection: sqlite3.Connection, sales: Iterable[Mapping[str, Any]]
+) -> int:
     """Import historical sales in one transaction; return the newly inserted count."""
     if connection.in_transaction:
         raise RuntimeError("Finish active transaction before calling import_sales.")
@@ -332,79 +314,32 @@ def mean_daily_demand(connection: sqlite3.Connection) -> dict[str, float]:
     return {str(row[0]): float(row[1]) for row in cursor.fetchall()}
 
 
-def _to_daily_row_tuple(run_id: int, row: Any) -> tuple[Any, ...]:
-    """Normalize a daily row (dict, object or 13-tuple) to daily_results order."""
-    if isinstance(row, Mapping):
-        return (
-            run_id,
-            int(row["day"]),
-            str(row["product_id"]),
-            int(row["opening_stock"]),
-            int(row["received"]),
-            int(row["demand"]),
-            int(row["sold"]),
-            int(row["lost"]),
-            int(row["closing_stock"]),
-            int(row["ordered"]),
-            int(row["revenue_cents"]),
-            int(row["cogs_cents"]),
-            int(row["holding_cost_cents"]),
-            int(row["order_cost_cents"]),
-        )
-    if hasattr(row, "day") and hasattr(row, "product_id"):
-        return (
-            run_id,
-            int(row.day),
-            str(row.product_id),
-            int(row.opening_stock),
-            int(row.received),
-            int(row.demand),
-            int(row.sold),
-            int(row.lost),
-            int(row.closing_stock),
-            int(row.ordered),
-            int(row.revenue_cents),
-            int(row.cogs_cents),
-            int(row.holding_cost_cents),
-            int(row.order_cost_cents),
-        )
-    (
-        day,
-        product_id,
-        opening_stock,
-        received,
-        demand,
-        sold,
-        lost,
-        closing_stock,
-        ordered,
-        revenue_cents,
-        cogs_cents,
-        holding_cost_cents,
-        order_cost_cents,
-    ) = row
-    return (
-        run_id,
-        int(day),
-        str(product_id),
-        int(opening_stock),
-        int(received),
-        int(demand),
-        int(sold),
-        int(lost),
-        int(closing_stock),
-        int(ordered),
-        int(revenue_cents),
-        int(cogs_cents),
-        int(holding_cost_cents),
-        int(order_cost_cents),
-    )
+DAILY_COLUMNS = (
+    "day",
+    "product_id",
+    "opening_stock",
+    "received",
+    "demand",
+    "sold",
+    "lost",
+    "closing_stock",
+    "ordered",
+    "revenue_cents",
+    "cogs_cents",
+    "holding_cost_cents",
+    "order_cost_cents",
+)
+
+
+def _to_daily_row_tuple(run_id: int, row: Mapping[str, Any]) -> tuple[Any, ...]:
+    """Put one daily result dict (from simulation.daily_rows) in column order."""
+    return (run_id, *(row[column] for column in DAILY_COLUMNS))
 
 
 def save_run(
     connection: sqlite3.Connection,
     run_info: Mapping[str, Any],
-    daily_rows: Sequence[Any],
+    daily_rows: Sequence[Mapping[str, Any]],
 ) -> int:
     """Save a run and all its daily rows in one transaction; return its run_id."""
     if connection.in_transaction:
@@ -415,31 +350,20 @@ def save_run(
     policy = str(run_info["policy"])
     scenario = str(run_info["scenario"])
     seed = int(run_info["seed"])
-    if "config_json" in run_info:
-        config_json = str(run_info["config_json"])
-    else:
-        config_json = json.dumps(run_info.get("config", {}), sort_keys=True)
+    # The effective configuration is stored as JSON so every run can be traced
+    # back to the exact settings and seed that produced it.
+    config_json = json.dumps(run_info["config"], sort_keys=True)
 
     with connection:
         connection.execute("BEGIN")
-        if "created_at" in run_info and run_info["created_at"] is not None:
-            cursor = connection.execute(
-                """
-                INSERT INTO simulation_runs
-                    (created_at, policy, scenario, seed, config_json)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (str(run_info["created_at"]), policy, scenario, seed, config_json),
-            )
-        else:
-            cursor = connection.execute(
-                """
-                INSERT INTO simulation_runs
-                    (policy, scenario, seed, config_json)
-                VALUES (?, ?, ?, ?)
-                """,
-                (policy, scenario, seed, config_json),
-            )
+        # created_at is filled in by SQLite (DEFAULT CURRENT_TIMESTAMP).
+        cursor = connection.execute(
+            """
+            INSERT INTO simulation_runs (policy, scenario, seed, config_json)
+            VALUES (?, ?, ?, ?)
+            """,
+            (policy, scenario, seed, config_json),
+        )
 
         if cursor.lastrowid is None:
             raise RuntimeError("SQLite did not return a run_id.")

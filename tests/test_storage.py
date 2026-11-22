@@ -1,4 +1,4 @@
-"""Tests for inventory/storage.py (extension B).  OWNER: Person D
+"""Tests for inventory/storage.py (extension B).  OWNER: Trinidad
 
 Covered: request exactly equal to free space, free space 0, request above
 free space, the two rules prioritising different products, equal-margin
@@ -187,9 +187,10 @@ def test_limiter_passes_orders_through_when_they_fit():
 
 
 def test_limiter_unknown_rule_raises():
-    """An unknown rule is rejected when the limiter is built."""
+    """An unknown rule is rejected (by allocate) when the limiter is used."""
+    limiter = make_order_limiter(LIMITER_PRODUCTS, 10, "largest_first")
     with pytest.raises(ValueError, match="Unknown allocation rule"):
-        make_order_limiter(LIMITER_PRODUCTS, 10, "largest_first")
+        limiter(np.array([4, 6]), np.array([3, 2]))
 
 
 # --- full simulations with the limiter ----------------------------------------

@@ -1,4 +1,4 @@
-"""EXTENSION B: storage capacity + allocation rules.     OWNER: Person D
+"""EXTENSION B: storage capacity + allocation rules.     OWNER: Trinidad
 
 Spec: "Choose exactly one extension" (B) + "Simulation conventions".
 Config: [storage] capacity_units = 300,
@@ -96,10 +96,9 @@ def make_order_limiter(
 
     The returned function takes (requested orders, end-of-day stock) as int
     arrays in sorted(product_id) order and returns the approved orders as an
-    int64 array in the same order, using allocate() with the given rule.
+    int64 array in the same order, using allocate() with the given rule
+    (allocate rejects an unknown rule).
     """
-    if rule not in ALLOCATION_RULES:
-        raise ValueError(f"Unknown allocation rule: {rule}")
 
     product_ids = sorted(products)
 

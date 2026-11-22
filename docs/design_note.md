@@ -53,6 +53,8 @@ logic exists in one place.
 - **set** for `seen_ids` and `seen_pairs`: only "seen before or not" matters, and checking
   membership in a set is instant, which makes duplicate detection simple.
 - A **dataclass** `SimulationResult` holds the daily arrays of one run under clear names.
+- **dicts keyed by column name** are what `database.py` imports and saves (products,
+  sales and daily rows), so a record is never written to the wrong column by position.
 
 ## Money and rounding
 - Prices and costs are converted to **integer cents** during validation (`"1.20"` -> `120`)
@@ -96,8 +98,8 @@ to reject rather than overwrite, because silently changing history would change 
 summary and earlier saved run without anyone noticing.
 
 ## Storage extension (B)
-One item = one storage unit, `capacity_units = 300`. Before simulating,
-`check_initial_stock` rejects a catalogue whose total initial stock exceeds capacity
+One item = one storage unit, `capacity_units = 300`. Right after validation and
+before anything is imported, `check_initial_stock` rejects a catalogue whose total initial stock exceeds capacity
 (the sample has 270). Orders arrive the next morning before anything is sold, so
 capacity is enforced **when ordering**: end-of-day total stock + total ordered <= capacity.
 `allocate()` computes free space. If all requests fit, they are unchanged. Otherwise the

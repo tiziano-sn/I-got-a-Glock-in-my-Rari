@@ -1,5 +1,5 @@
-"""The day-by-day simulation engine.                    OWNER: Person C
-                                                        (storage hook: Person D)
+"""The day-by-day simulation engine.                    OWNER: Tiziano
+                                                        (storage hook: Trinidad)
 ONE function runs any policy; there are no copy-pasted versions per policy.
 
 Products are columns, days are rows: every quantity is a (days, n_products)
@@ -19,7 +19,7 @@ import numpy as np
 from inventory.policies import ReplenishmentPolicy
 
 # (requested orders, end-of-day stock) -> orders actually placed.
-# Person D plugs storage allocation in here; None means no capacity limit.
+# storage.make_order_limiter plugs in here; None means no capacity limit.
 OrderLimiter = Callable[[np.ndarray, np.ndarray], np.ndarray]
 
 

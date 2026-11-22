@@ -1,4 +1,4 @@
-"""Tests for inventory/validation.py.            OWNER: Person A
+"""Tests for inventory/validation.py.            OWNER: Matthew
 
 Run with:  python -m pytest tests/test_validation.py -v
 Every file in validation/ must be rejected with a useful message.
