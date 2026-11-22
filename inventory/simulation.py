@@ -35,7 +35,7 @@ class SimulationResult:
     sold: np.ndarray
     lost: np.ndarray
     closing_stock: np.ndarray
-    ordered: np.ndarray        # placed at end of day, arrives next morning
+    ordered: np.ndarray  # placed at end of day, arrives next morning
     revenue: np.ndarray
     cogs: np.ndarray
     holding_cost: np.ndarray
@@ -124,7 +124,7 @@ def summarise(result: SimulationResult, products: dict[str, dict]) -> dict[str, 
     )
     totals["final_inventory_value"] = totals["final_stock"] * cost
 
-    summary = {
+    summary: dict[str, dict] = {
         pid: {key: int(values[i]) for key, values in totals.items()}
         for i, pid in enumerate(result.product_ids)
     }
@@ -137,16 +137,26 @@ def summarise(result: SimulationResult, products: dict[str, dict]) -> dict[str, 
 
 def daily_rows(result: SimulationResult) -> list[dict]:
     """Flatten the arrays into one dict per (day, product) for CSV/database."""
-    fields = (
-        "opening_stock", "received", "demand", "sold", "lost", "closing_stock",
-        "ordered", "revenue", "cogs", "holding_cost", "order_cost",
+    quantities = (
+        "opening_stock",
+        "received",
+        "demand",
+        "sold",
+        "lost",
+        "closing_stock",
+        "ordered",
     )
+    money = ("revenue", "cogs", "holding_cost", "order_cost")
     return [
         {
             "policy": result.policy_name,
             "day": day + 1,
             "product_id": pid,
-            **{field: int(getattr(result, field)[day, i]) for field in fields},
+            **{field: int(getattr(result, field)[day, i]) for field in quantities},
+            # Money keys end in _cents, matching the daily_results table columns.
+            **{
+                f"{field}_cents": int(getattr(result, field)[day, i]) for field in money
+            },
         }
         for day in range(result.demand.shape[0])
         for i, pid in enumerate(result.product_ids)

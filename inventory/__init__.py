@@ -12,4 +12,5 @@ the user; everything here just does calculations and returns results.
     simulation.py  the day-by-day simulation engine            (Person C)
     storage.py     extension B: capacity + allocation rules    (Person D)
     reporting.py   output CSV files and report.txt             (Person D)
+    pipeline.py    connects the steps above for main.py        (integration)
 """

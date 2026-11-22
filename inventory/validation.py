@@ -115,6 +115,9 @@ def read_products(path: Path) -> tuple[dict, list[str]]:
     for row_number, row in enumerate(rows, start=2):
         where = f"{path.name} row {row_number}"
         row_errors: list[str] = []
+        if None in row:  # DictReader puts surplus fields under the key None
+            errors.append(f"{where}: more fields than the header has columns")
+            continue
 
         product_id = (row["product_id"] or "").strip()
         if not product_id:
@@ -174,6 +177,9 @@ def read_sales(path: Path, products: dict) -> tuple[list[tuple], list[str]]:
     for row_number, row in enumerate(rows, start=2):
         where = f"{path.name} row {row_number}"
         row_errors: list[str] = []
+        if None in row:  # DictReader puts surplus fields under the key None
+            errors.append(f"{where}: more fields than the header has columns")
+            continue
 
         date_text = (row["date"] or "").strip()
         try:

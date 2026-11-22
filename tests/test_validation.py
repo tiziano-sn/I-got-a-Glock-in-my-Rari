@@ -150,3 +150,18 @@ def test_zero_sales_history_is_valid():
     products: dict[str, dict] = {"P001": {}}
     sales = [(date(2026, 1, day), "P001", 0) for day in range(1, 31)]
     assert check_completeness(sales, products) == []
+
+
+def test_extra_field_in_row_is_reported(tmp_path):
+    """A row with more fields than the header must not pass silently."""
+    from inventory.validation import read_products
+
+    path = tmp_path / "products.csv"
+    path.write_text(
+        "product_id,name,category,purchase_cost,selling_price,initial_stock\n"
+        "P001,Notebook,Stationery,1.20,2.50,40,oops\n",
+        encoding="utf-8",
+    )
+    products, errors = read_products(path)
+    assert products == {}
+    assert errors == ["products.csv row 2: more fields than the header has columns"]

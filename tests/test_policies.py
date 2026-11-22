@@ -30,7 +30,7 @@ def test_order_up_to_with_target_equal_to_threshold():
     [
         lambda: FixedQuantityPolicy(threshold=-1, quantity=5),
         lambda: FixedQuantityPolicy(threshold=10, quantity=0),
-        lambda: FixedQuantityPolicy(threshold=10, quantity=2.5),
+        lambda: FixedQuantityPolicy(threshold=10, quantity=2.5),  # type: ignore[arg-type]
         lambda: OrderUpToPolicy(threshold=10, target=9),
     ],
 )
@@ -40,9 +40,13 @@ def test_invalid_parameters_raise(make):
 
 
 def test_build_policies_from_config_section():
-    policies = build_policies({
-        "fixed_quantity": {"threshold": 20, "quantity": 40},
-        "order_up_to": {"threshold": 20, "target": 60},
-    })
+    policies = build_policies(
+        {
+            "fixed_quantity": {"threshold": 20, "quantity": 40},
+            "order_up_to": {"threshold": 20, "target": 60},
+        }
+    )
     assert set(policies) == {"fixed_quantity", "order_up_to"}
-    assert policies["order_up_to"].target == 60
+    order_up_to = policies["order_up_to"]
+    assert isinstance(order_up_to, OrderUpToPolicy)
+    assert order_up_to.target == 60
