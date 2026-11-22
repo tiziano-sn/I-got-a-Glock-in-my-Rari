@@ -36,10 +36,20 @@ import pytest
 @pytest.fixture
 def tiny_products() -> dict[str, dict]:
     return {
-        "P1": {"name": "A", "category": "X", "purchase_cost": 100,
-               "selling_price": 250, "initial_stock": 5},
-        "P2": {"name": "B", "category": "X", "purchase_cost": 50,
-               "selling_price": 100, "initial_stock": 2},
+        "P1": {
+            "name": "A",
+            "category": "X",
+            "purchase_cost": 100,
+            "selling_price": 250,
+            "initial_stock": 5,
+        },
+        "P2": {
+            "name": "B",
+            "category": "X",
+            "purchase_cost": 50,
+            "selling_price": 100,
+            "initial_stock": 2,
+        },
     }
 
 

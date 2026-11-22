@@ -1,4 +1,4 @@
-"""Read and validate the TOML configuration file.        OWNER: Person A
+"""Read and validate the TOML configuration file.        OWNER: Matthew
 
 Spec: section 2 "configuration" + "Simulation conventions".
 
@@ -15,10 +15,12 @@ TOML file, not the folder you run the program from.
 import tomllib
 from pathlib import Path
 
+from inventory.storage import ALLOCATION_RULES
+
 # The extensions this application supports. "" = core only (for development).
 ALLOWED_EXTENSIONS = {"", "storage"}
 # The allocation rules implemented in storage.py.
-ALLOWED_ALLOCATION_RULES = {"product_id_ascending", "unit_margin_descending"}
+ALLOWED_ALLOCATION_RULES = set(ALLOCATION_RULES)
 # The keys that must be present in the [files] section.
 FILE_KEYS = ("products", "historical_sales", "database", "output_directory")
 
