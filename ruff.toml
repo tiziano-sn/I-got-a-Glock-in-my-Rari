@@ -6,3 +6,7 @@ line-length = 88
 # E/W: style errors, F: real bugs (unused imports, undefined names),
 # I: sorted imports, B: common bug patterns, UP: modern Python syntax.
 select = ["E", "W", "F", "I", "B", "UP"]
+
+[lint.per-file-ignores]
+# The hand-worked example table in the docstring is wider than 88 characters.
+"tests/conftest.py" = ["E501"]

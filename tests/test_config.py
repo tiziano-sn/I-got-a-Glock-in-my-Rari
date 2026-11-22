@@ -1,4 +1,4 @@
-"""Tests for inventory/config.py.                OWNER: Person A
+"""Tests for inventory/config.py.                OWNER: Matthew
 
 Run with:  python -m pytest tests/test_config.py -v
 """
