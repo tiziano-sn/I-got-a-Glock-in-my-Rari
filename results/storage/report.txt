@@ -1,0 +1,82 @@
+Inventory and Profitability Simulation Report
+=============================================
+
+Random seed: 2026
+Historical window: 2026-01-01 to 2026-03-31
+All money amounts in EUR, two decimals.
+
+Effective configuration
+-----------------------
+config_path = config/storage.toml
+paths.products = data/products.csv
+paths.historical_sales = data/historical_sales.csv
+paths.database = working/inventory.sqlite
+paths.output_directory = results/storage
+days = 60
+seed = 2026
+currency = EUR
+demand_model = poisson
+holding_cost_per_unit_per_day = 0.02
+fixed_order_cost = 1.0
+policies.fixed_quantity.threshold = 20
+policies.fixed_quantity.quantity = 40
+policies.order_up_to.threshold = 20
+policies.order_up_to.target = 60
+extension = storage
+storage.capacity_units = 300
+storage.allocation_rules = product_id_ascending, unit_margin_descending
+
+Shop-level comparison
+---------------------
+run  scenario                        policy          revenue     cogs  gross_profit  holding  ordering  operating_result  sold  lost  fulfilment  final_stock  final_inv_value  outstanding
+---  ------------------------------  --------------  -------  -------  ------------  -------  --------  ----------------  ----  ----  ----------  -----------  ---------------  -----------
+1    unconstrained                   fixed_quantity  5523.10  2365.50       3157.60   325.40     68.00           2764.20  2655     0      1.0000          335           781.50            0
+2    storage:product_id_ascending    fixed_quantity  5517.70  2363.70       3154.00   297.52     86.00           2770.48  2646     9      0.9966          263           592.30            0
+3    storage:unit_margin_descending  fixed_quantity  5468.50  2347.20       3121.30   299.94     83.00           2738.36  2565    90      0.9661          275           740.50           25
+4    unconstrained                   order_up_to     5523.10  2365.50       3157.60   354.34     57.00           2746.26  2655     0      1.0000          252           586.10           43
+5    storage:product_id_ascending    order_up_to     5511.10  2361.00       3150.10   304.10     71.00           2775.00  2640    15      0.9944          263           568.80            0
+6    storage:unit_margin_descending  order_up_to     5409.30  2325.70       3083.60   304.76     68.00           2710.84  2484   171      0.9356          263           532.40           37
+
+Recommendation
+--------------
+Recommended: run 5 (storage:product_id_ascending, order_up_to).
+It has the highest shop operating result among the storage-constrained runs: 2775.00 EUR, with 15 units of lost sales (fulfilment rate 0.9944).
+Runner-up is run 2 (storage:product_id_ascending, fixed_quantity), 4.52 EUR lower (9 units lost).
+Compared with the unconstrained run 4 (unconstrained, order_up_to), the storage limit improves the operating result by 28.74 EUR, mainly through lower holding cost (304.10 vs 354.34 EUR) (0 vs 15 units lost). Unconstrained runs ignore the capacity, so they are a reference, not a feasible option.
+For fixed_quantity, allocation rule storage:product_id_ascending beats storage:unit_margin_descending by 32.12 EUR.
+For order_up_to, allocation rule storage:product_id_ascending beats storage:unit_margin_descending by 64.16 EUR.
+
+Per-product results for run 5 (storage:product_id_ascending, order_up_to)
+----------------------------------------
+product  name            sold  lost  fulfilment  revenue  operating_result  final_stock
+-------  --------------  ----  ----  ----------  -------  ----------------  -----------
+P001     Notebook         495     0      1.0000  1237.50            593.94           22
+P002     Pen              892    15      0.9835   713.60            394.66           28
+P003     Pencil           613     0      1.0000   367.80            197.50           27
+P004     Folder           269     0      1.0000   484.20            251.20           48
+P005     Stapler           80     0      1.0000   520.00            232.02           30
+P006     Water bottle      94     0      1.0000   846.00            422.82           50
+P007     Canvas bag       165     0      1.0000   990.00            531.18           34
+P008     Desk organiser    32     0      1.0000   352.00            151.68           24
+SHOP     total           2640    15      0.9944  5511.10           2775.00          263
+
+Assumptions
+-----------
+- Historical sales equal historical demand, because the shop had no stockouts in the historical period.
+- Daily demand per product is Poisson distributed with the product's historical mean daily units as its mean.
+- The same simulated demand array is used for every policy and allocation rule, so differences come from the policies, not from random noise.
+- Selling prices and purchase costs are constant over the horizon.
+- Orders are placed at the end of a day and arrive the next morning.
+- Each product's replenishment is a separate order and pays the fixed order cost.
+- Orders placed on the final day are charged and reported as outstanding orders; they are not part of final stock.
+- Final inventory is valued at purchase cost and reported separately; it is not deducted again as cost of goods sold.
+- Unmet demand is lost (no backorders).
+- Storage extension: one storage unit per item; capacity is enforced at ordering time, so stock on hand plus arriving orders never exceeds it.
+
+Limitations
+-----------
+- Only one demand simulation (one seed) is run, so there is no estimate of variance; a different seed could change the ranking of close runs.
+- Poisson demand ignores trend, seasonality and weekday effects in the historical data.
+- Lead time is fixed at one day; there is no lead-time variability and no supplier limits or minimum order quantities.
+- All products share the same policy parameters (threshold, quantity, target), which is unlikely to be optimal for every product.
+- Lost sales are assumed permanent: customers do not wait (no backorders) and stockouts have no effect on future demand.

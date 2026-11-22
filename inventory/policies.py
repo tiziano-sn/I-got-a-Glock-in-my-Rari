@@ -1,4 +1,4 @@
-"""Replenishment policies: one base class + two subclasses.   OWNER: Person C
+"""Replenishment policies: one base class + two subclasses.   OWNER: Tiziano
 
 The base class owns the shared rule (order only when stock is STRICTLY
 below the threshold). Each subclass only says HOW MUCH to order. The engine
@@ -27,11 +27,11 @@ class ReplenishmentPolicy:
         _check_int(threshold, "threshold", minimum=0)
         self.threshold = threshold
 
-    def order_quantity(self, stock: np.ndarray) -> np.ndarray:
+    def order_quantity(self, stock: np.ndarray | int) -> np.ndarray:
         """Units to order for end-of-day stock; 0 where stock >= threshold."""
         return np.where(stock < self.threshold, self._quantity_when_below(stock), 0)
 
-    def _quantity_when_below(self, stock: np.ndarray) -> np.ndarray | int:
+    def _quantity_when_below(self, stock: np.ndarray | int) -> np.ndarray | int:
         raise NotImplementedError
 
 
@@ -45,7 +45,7 @@ class FixedQuantityPolicy(ReplenishmentPolicy):
         _check_int(quantity, "quantity", minimum=1)
         self.quantity = quantity
 
-    def _quantity_when_below(self, stock: np.ndarray) -> int:
+    def _quantity_when_below(self, stock: np.ndarray | int) -> int:
         return self.quantity
 
 
@@ -59,7 +59,7 @@ class OrderUpToPolicy(ReplenishmentPolicy):
         _check_int(target, "target", minimum=threshold)
         self.target = target
 
-    def _quantity_when_below(self, stock: np.ndarray) -> np.ndarray:
+    def _quantity_when_below(self, stock: np.ndarray | int) -> np.ndarray | int:
         return self.target - stock
 
 

@@ -1,4 +1,4 @@
-"""Tests for inventory/database.py.              OWNER: Person B
+"""Tests for inventory/database.py.              OWNER: Isabel
 
 Use a temporary database (pytest's tmp_path), never working/inventory.sqlite.
 [ ] importing historical_sales.csv twice still gives 720 rows, same totals
@@ -7,10 +7,12 @@ Use a temporary database (pytest's tmp_path), never working/inventory.sqlite.
 [ ] empty date range -> empty result, not a crash (zero-activity case)
 [ ] a saved run can be read back in the runs summary
 """
+
 import csv
-from decimal import Decimal
 import sqlite3
+from decimal import Decimal
 from pathlib import Path
+
 import pytest
 
 from inventory.database import (
@@ -25,6 +27,7 @@ from inventory.database import (
     simulation_runs_summary,
     units_and_revenue_by_product,
 )
+
 
 def test_create_tables(tmp_path: Path) -> None:
     db_file = tmp_path / "test.sqlite"
@@ -42,6 +45,8 @@ def test_create_tables(tmp_path: Path) -> None:
         "simulation_runs",
         "daily_results",
     }
+
+
 def test_import_sales_twice_stays_720_and_rejects_conflict(tmp_path: Path) -> None:
     db_file = tmp_path / "test.sqlite"
     products = [
@@ -79,11 +84,15 @@ def test_import_sales_twice_stays_720_and_rejects_conflict(tmp_path: Path) -> No
 
         # First import inserts 720 rows
         assert import_sales(conn, sales_720) == 720
-        assert conn.execute("SELECT COUNT(*) FROM historical_sales").fetchone()[0] == 720
+        assert (
+            conn.execute("SELECT COUNT(*) FROM historical_sales").fetchone()[0] == 720
+        )
 
         # Second identical import inserts 0 rows and keeps total at 720
         assert import_sales(conn, sales_720) == 0
-        assert conn.execute("SELECT COUNT(*) FROM historical_sales").fetchone()[0] == 720
+        assert (
+            conn.execute("SELECT COUNT(*) FROM historical_sales").fetchone()[0] == 720
+        )
 
         # Conflicting value rejects the whole import and rolls back new rows
         conflicting_batch = [
@@ -94,7 +103,9 @@ def test_import_sales_twice_stays_720_and_rejects_conflict(tmp_path: Path) -> No
             import_sales(conn, conflicting_batch)
 
         # 2027-01-01 was rolled back, so count is still 720
-        assert conn.execute("SELECT COUNT(*) FROM historical_sales").fetchone()[0] == 720
+        assert (
+            conn.execute("SELECT COUNT(*) FROM historical_sales").fetchone()[0] == 720
+        )
 
 
 def test_sql_summaries_and_empty_date_range(tmp_path: Path) -> None:
@@ -149,6 +160,7 @@ def test_sql_summaries_and_empty_date_range(tmp_path: Path) -> None:
 
         # 4. Empty date range -> empty list, no crash
         assert best_sellers(conn, "2029-01-01", "2029-12-31") == []
+
 
 def test_mean_daily_demand_and_save_run(tmp_path: Path) -> None:
     db_file = tmp_path / "test.sqlite"
@@ -220,8 +232,9 @@ def test_mean_daily_demand_and_save_run(tmp_path: Path) -> None:
         assert runs[0][2] == "FixedQuantityPolicy"
         assert runs[0][3] == "no_limit"
         assert runs[0][4] == 42
-        assert runs[0][5] == 8    # total_sold
-        assert runs[0][11] == 720 # operating_result_cents (2000 - 960 - 320 - 0)
+        assert runs[0][5] == 8  # total_sold
+        assert runs[0][11] == 720  # operating_result_cents (2000 - 960 - 320 - 0)
+
 
 def test_real_data_matches_expected_csv(tmp_path: Path) -> None:
     repo_root = Path(__file__).resolve().parent.parent
@@ -259,7 +272,9 @@ def test_real_data_matches_expected_csv(tmp_path: Path) -> None:
         assert import_sales(conn, sales) == 720
         # Importing the real historical_sales.csv a second time keeps 720 rows
         assert import_sales(conn, sales) == 0
-        assert conn.execute("SELECT COUNT(*) FROM historical_sales").fetchone()[0] == 720
+        assert (
+            conn.execute("SELECT COUNT(*) FROM historical_sales").fetchone()[0] == 720
+        )
 
         actual_rows = historical_summary_by_product(conn)
 
@@ -267,7 +282,7 @@ def test_real_data_matches_expected_csv(tmp_path: Path) -> None:
         expected_rows = list(csv.DictReader(f))
 
     assert len(actual_rows) == len(expected_rows) == 8
-    for actual, exp in zip(actual_rows, expected_rows):
+    for actual, exp in zip(actual_rows, expected_rows, strict=True):
         pid, days, units, mean_u, rev_c, cogs_c, gp_c = actual
         assert pid == exp["product_id"]
         assert days == int(exp["days"])

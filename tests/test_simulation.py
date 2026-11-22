@@ -1,4 +1,4 @@
-"""Tests for inventory/simulation.py and demand.py.   OWNER: Person C
+"""Tests for inventory/simulation.py and demand.py.   OWNER: Tiziano
 
 Expected numbers come from the paper example in conftest.py.
 """
@@ -14,8 +14,9 @@ POLICY = FixedQuantityPolicy(threshold=3, quantity=5)
 
 
 def simulate(products, demand, policy=POLICY):
-    return run_simulation(products, demand, policy,
-                          holding_cost_cents=1, order_cost_cents=100)
+    return run_simulation(
+        products, demand, policy, holding_cost_cents=1, order_cost_cents=100
+    )
 
 
 def test_paper_example_totals(tiny_products, tiny_demand):
@@ -55,7 +56,7 @@ def test_final_day_order_is_outstanding_not_stock(tiny_products, tiny_demand):
     result = simulate(tiny_products, tiny_demand)
     summary = summarise(result, tiny_products)
     assert summary["P1"]["outstanding_order"] == 5
-    assert summary["P1"]["final_stock"] == 1       # the 5 ordered units never arrived
+    assert summary["P1"]["final_stock"] == 1  # the 5 ordered units never arrived
     assert result.order_cost[-1].tolist() == [100, 0]  # but they were charged
 
 
@@ -70,17 +71,28 @@ def test_stock_conservation_and_never_negative(policy):
     demand = generate_demand({"P1": 5.0, "P2": 15.0, "P3": 40.0}, days=60, seed=1)
     result = simulate(products, demand, policy)
 
-    for name in ("opening_stock", "received", "sold", "lost", "closing_stock", "ordered"):
+    for name in (
+        "opening_stock",
+        "received",
+        "sold",
+        "lost",
+        "closing_stock",
+        "ordered",
+    ):
         assert (getattr(result, name) >= 0).all(), name
     initial = np.full(3, 30)
-    assert (initial + result.received.sum(axis=0) - result.sold.sum(axis=0)
-            == result.closing_stock[-1]).all()
+    assert (
+        initial + result.received.sum(axis=0) - result.sold.sum(axis=0)
+        == result.closing_stock[-1]
+    ).all()
     assert (result.closing_stock[:-1] == result.opening_stock[1:]).all()
     assert (result.sold + result.lost == demand).all()
 
 
 def test_zero_demand_gives_no_fulfilment_rate(tiny_products):
-    summary = summarise(simulate(tiny_products, np.zeros((3, 2), dtype=int)), tiny_products)
+    summary = summarise(
+        simulate(tiny_products, np.zeros((3, 2), dtype=int)), tiny_products
+    )
     assert summary["SHOP"]["fulfilment_rate"] is None
     assert summary["SHOP"]["revenue"] == 0
 
@@ -96,8 +108,14 @@ def test_demand_is_reproducible_non_negative_integers():
 
 
 def test_order_limiter_hook_replaces_requested_orders(tiny_products, tiny_demand):
-    result = run_simulation(tiny_products, tiny_demand, POLICY, 1, 100,
-                            limit_orders=lambda requested, stock: requested * 0)
+    result = run_simulation(
+        tiny_products,
+        tiny_demand,
+        POLICY,
+        1,
+        100,
+        limit_orders=lambda requested, stock: requested * 0,
+    )
     assert result.ordered.sum() == 0 and result.order_cost.sum() == 0
 
 
@@ -105,10 +123,20 @@ def test_daily_rows_shape(tiny_products, tiny_demand):
     rows = daily_rows(simulate(tiny_products, tiny_demand))
     assert len(rows) == 6
     assert rows[2] == {
-        "policy": "fixed_quantity", "day": 2, "product_id": "P1",
-        "opening_stock": 2, "received": 5, "demand": 4, "sold": 4, "lost": 0,
-        "closing_stock": 3, "ordered": 0, "revenue": 1000, "cogs": 400,
-        "holding_cost": 3, "order_cost": 0,
+        "policy": "fixed_quantity",
+        "day": 2,
+        "product_id": "P1",
+        "opening_stock": 2,
+        "received": 5,
+        "demand": 4,
+        "sold": 4,
+        "lost": 0,
+        "closing_stock": 3,
+        "ordered": 0,
+        "revenue_cents": 1000,
+        "cogs_cents": 400,
+        "holding_cost_cents": 3,
+        "order_cost_cents": 0,
     }
 
 

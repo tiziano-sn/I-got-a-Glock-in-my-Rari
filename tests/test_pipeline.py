@@ -1,0 +1,214 @@
+"""End-to-end tests: the real sample data through config -> SQLite -> outputs."""
+
+import shutil
+import sqlite3
+import subprocess
+import sys
+from contextlib import closing
+from pathlib import Path
+
+import pytest
+
+from inventory import pipeline
+from inventory.config import load_and_validate
+from inventory.validation import validate_inputs
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture
+def project(tmp_path: Path) -> Path:
+    """A copy of data/ and config/storage.toml writing into tmp_path."""
+    shutil.copytree(ROOT / "data", tmp_path / "data")
+    (tmp_path / "config").mkdir()
+    shutil.copy(ROOT / "config" / "storage.toml", tmp_path / "config")
+    return tmp_path / "config" / "storage.toml"
+
+
+def load(config_path: Path) -> tuple[dict, dict, list]:
+    config = load_and_validate(config_path)
+    paths = config["paths"]
+    products, sales = validate_inputs(
+        paths["products"],
+        paths["historical_sales"],
+        paths["output_directory"] / "validation_report.txt",
+    )
+    return config, products, sales
+
+
+def simulate_once(config_path: Path) -> list[dict]:
+    config, products, sales = load(config_path)
+    with closing(pipeline.connect(config["paths"]["database"])) as connection:
+        pipeline.import_data(connection, products, sales)
+        comparisons, _daily = pipeline.run_comparison(connection, config, products)
+    return comparisons
+
+
+def test_euros_to_cents_rounds_exactly() -> None:
+    assert pipeline.euros_to_cents(0.02) == 2
+    assert pipeline.euros_to_cents(1.0) == 100
+    assert pipeline.euros_to_cents(0.005) == 1  # half up
+    assert pipeline.euros_to_cents(0) == 0
+
+
+def test_repeated_import_keeps_720_rows(project: Path) -> None:
+    config, products, sales = load(project)
+    with closing(pipeline.connect(config["paths"]["database"])) as connection:
+        assert pipeline.import_data(connection, products, sales) == (8, 720)
+        assert pipeline.import_data(connection, products, sales) == (0, 0)
+        count, total = connection.execute(
+            "SELECT COUNT(*), SUM(units_sold) FROM historical_sales"
+        ).fetchone()
+    assert count == 720
+    assert total == 733 + 1383 + 856 + 377 + 113 + 147 + 229 + 53
+
+
+def test_historical_summary_matches_checks_file(project: Path) -> None:
+    config, products, sales = load(project)
+    date_range = pipeline.sales_date_range(sales)
+    with closing(pipeline.connect(config["paths"]["database"])) as connection:
+        pipeline.import_data(connection, products, sales)
+        summaries = pipeline.historical_summaries(connection, date_range)
+    path = pipeline.write_summaries(
+        config["paths"]["output_directory"], summaries, date_range
+    )
+    expected = (
+        (ROOT / "checks" / "expected_historical_by_product.csv")
+        .read_text(encoding="utf-8")
+        .splitlines()[1:]
+    )
+    written = path.read_text(encoding="utf-8")
+    for line in expected:
+        assert line in written
+
+
+def test_six_runs_share_one_demand_array(project: Path) -> None:
+    comparisons = simulate_once(project)
+    assert len(comparisons) == 6  # 2 policies x (unconstrained + 2 rules)
+    demands = {item["summary"]["SHOP"]["units_demanded"] for item in comparisons}
+    assert len(demands) == 1
+    for item in comparisons:
+        shop = item["summary"]["SHOP"]
+        assert shop["units_sold"] + shop["units_lost"] == shop["units_demanded"]
+
+
+def test_same_seed_reproduces_results_and_runs_are_appended(project: Path) -> None:
+    first = simulate_once(project)
+    second = simulate_once(project)
+    assert [c["summary"] for c in first] == [c["summary"] for c in second]
+    assert [c["run_id"] for c in second] == [7, 8, 9, 10, 11, 12]
+    config = load_and_validate(project)
+    with closing(sqlite3.connect(config["paths"]["database"])) as connection:
+        runs, rows = connection.execute(
+            "SELECT COUNT(DISTINCT r.run_id), COUNT(*) FROM simulation_runs r "
+            "JOIN daily_results d ON r.run_id = d.run_id"
+        ).fetchone()
+        seed, config_json = connection.execute(
+            "SELECT seed, config_json FROM simulation_runs WHERE run_id = 1"
+        ).fetchone()
+    assert runs == 12
+    assert rows == 12 * 60 * 8
+    assert seed == 2026 and '"seed": 2026' in config_json
+
+
+def test_storage_capacity_holds_in_saved_runs(project: Path) -> None:
+    simulate_once(project)
+    config = load_and_validate(project)
+    with closing(sqlite3.connect(config["paths"]["database"])) as connection:
+        worst = connection.execute(
+            "SELECT MAX(total) FROM (SELECT SUM(closing_stock + ordered) AS total "
+            "FROM daily_results d JOIN simulation_runs r ON r.run_id = d.run_id "
+            "WHERE r.scenario LIKE 'storage:%' GROUP BY d.run_id, d.day)"
+        ).fetchone()[0]
+    assert worst <= 300
+
+
+def test_initial_stock_above_capacity_is_rejected(project: Path) -> None:
+    text = project.read_text(encoding="utf-8")
+    project.write_text(
+        text.replace("capacity_units = 300", "capacity_units = 10"), encoding="utf-8"
+    )
+    config, products, _sales = load(project)
+    with pytest.raises(ValueError, match="exceeds storage capacity"):
+        pipeline.check_capacity(config, products)
+
+
+def run_cli(config_path: Path, command: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, str(ROOT / "main.py"), "--config", str(config_path), command],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_cli_all_writes_every_output_file(project: Path) -> None:
+    result = run_cli(project, "all")
+    assert result.returncode == 0, result.stderr
+    output = project.parent.parent / "results" / "storage"
+    for name in (
+        "validation_report.txt",
+        "historical_summary.csv",
+        "daily_simulation.csv",
+        "policy_comparison.csv",
+        "report.txt",
+        "simulation_runs_summary.csv",
+    ):
+        assert (output / name).stat().st_size > 0
+
+
+def test_cli_rejects_invalid_config() -> None:
+    result = run_cli(ROOT / "validation" / "invalid_config.toml", "all")
+    assert result.returncode == 1
+    assert "Configuration error" in result.stderr
+
+
+def test_cli_invalid_sales_prevents_simulation(project: Path) -> None:
+    shutil.copy(
+        ROOT / "validation" / "sales_missing_day.csv",
+        project.parent.parent / "data" / "historical_sales.csv",
+    )
+    result = run_cli(project, "all")
+    assert result.returncode == 1
+    output = project.parent.parent / "results" / "storage"
+    assert not (output / "daily_simulation.csv").exists()
+    assert "INVALID" in (output / "validation_report.txt").read_text(encoding="utf-8")
+
+
+def test_cli_capacity_is_checked_before_import(project: Path) -> None:
+    text = project.read_text(encoding="utf-8")
+    project.write_text(
+        text.replace("capacity_units = 300", "capacity_units = 10"), encoding="utf-8"
+    )
+    result = run_cli(project, "all")
+    assert result.returncode == 1
+    assert "exceeds storage capacity" in result.stderr
+    # Nothing was imported, so fixing the config later cannot cause a conflict.
+    assert not (project.parent.parent / "working" / "inventory.sqlite").exists()
+
+
+def test_cli_best_sellers_date_range_and_runs_summary(project: Path) -> None:
+    result = run_cli(project, "all")
+    assert result.returncode == 0, result.stderr
+    assert "from 2026-01-01 to 2026-03-31" in result.stdout
+    runs_csv = project.parent.parent / "results" / "storage"
+    lines = (runs_csv / "simulation_runs_summary.csv").read_text().splitlines()
+    assert lines[0].startswith("run_id,created_at,policy,scenario,seed")
+    assert len(lines) == 1 + 6
+    bad = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "main.py"),
+            "--config",
+            str(project),
+            "summary",
+            "--start",
+            "2026-03-01",
+            "--end",
+            "2026-02-01",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert bad.returncode == 1 and "after end date" in bad.stderr

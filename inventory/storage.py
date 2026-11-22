@@ -1,30 +1,30 @@
-"""EXTENSION B: storage capacity + allocation rules.     OWNER: Person D
+"""EXTENSION B: storage capacity + allocation rules.     OWNER: Trinidad
 
 Spec: "Choose exactly one extension" (B) + "Simulation conventions".
 Config: [storage] capacity_units = 300,
         allocation_rules = ["product_id_ascending", "unit_margin_descending"]
 
 One item = one storage unit. Every ordered unit arrives next morning before
-anything is sold, so the check is:
+anything is sold, so the capacity rule is:
     end_of_day_total_stock + total_ordered  <=  capacity
 
-TODO
-[ ] check_initial_stock(products, capacity)
-      raise an error if the sum of initial_stock > capacity
-[ ] allocate(requested, stock, capacity, rule, products) -> dict product_id -> int
-      free_space = capacity - total stock
-      if sum(requested) <= free_space: return requested unchanged
-      otherwise hand out the free space in the order given by the rule:
-        "product_id_ascending"    P001 first, then P002, ...
-        "unit_margin_descending"  highest (price - cost) first
-      a product may get less than it asked for, or 0
-[ ] Comparison to produce (with the SAME demand array):
-      for each policy: unconstrained  vs  each allocation rule
-      -> rows in policy_comparison.csv
-
-Tests: tests/test_storage.py  (boundary: free space exactly equal to the
-request, free space 0, initial stock above capacity is rejected)
+Implemented:
+- check_initial_stock: rejects initial stock above capacity.
+- allocate: if all requested orders fit in the free space they are granted
+  unchanged; otherwise the free space is handed out product by product in
+  the order given by the rule (a product may get less than asked, or 0):
+    "product_id_ascending"    P001 first, then P002, ...
+    "unit_margin_descending"  highest (selling_price - purchase_cost) first,
+                              equal margins broken by ascending product id
+- make_order_limiter: adapts allocate to the engine's array-based
+  limit_orders hook (run_simulation(..., limit_orders=...)).
 """
+
+from collections.abc import Callable
+
+import numpy as np
+
+ALLOCATION_RULES = ("product_id_ascending", "unit_margin_descending")
 
 
 def check_initial_stock(products: dict, capacity: int) -> None:
@@ -54,7 +54,7 @@ def allocate(
     Equal margins are resolved by ascending product ID.
     Return a new dictionary without modifying the inputs.
     """
-    if rule not in ("product_id_ascending", "unit_margin_descending"):
+    if rule not in ALLOCATION_RULES:
         raise ValueError(f"Unknown allocation rule: {rule}")
 
     free_space = capacity - sum(stock.values())
@@ -87,3 +87,29 @@ def allocate(
         free_space -= quantity
 
     return approved
+
+
+def make_order_limiter(
+    products: dict[str, dict], capacity: int, rule: str
+) -> Callable[[np.ndarray, np.ndarray], np.ndarray]:
+    """Build a limit_orders function for run_simulation.
+
+    The returned function takes (requested orders, end-of-day stock) as int
+    arrays in sorted(product_id) order and returns the approved orders as an
+    int64 array in the same order, using allocate() with the given rule
+    (allocate rejects an unknown rule).
+    """
+
+    product_ids = sorted(products)
+
+    def limit_orders(requested: np.ndarray, stock: np.ndarray) -> np.ndarray:
+        approved = allocate(
+            {pid: int(q) for pid, q in zip(product_ids, requested, strict=True)},
+            {pid: int(q) for pid, q in zip(product_ids, stock, strict=True)},
+            capacity,
+            rule,
+            products,
+        )
+        return np.array([approved[pid] for pid in product_ids], dtype=np.int64)
+
+    return limit_orders
