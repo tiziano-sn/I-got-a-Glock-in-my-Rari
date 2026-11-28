@@ -1,19 +1,19 @@
-"""Replenishment policies: one base class + two subclasses.   OWNER: Tiziano
+"""The ordering rules (policies) that decide when and how much stock to reorder.
 
-The base class owns the shared rule (order only when stock is STRICTLY
-below the threshold). Each subclass only says HOW MUCH to order. The engine
-only ever calls policy.order_quantity(stock), so it never needs to know
-which subclass it has.
+All policies share one rule: we only order when stock drops below the
+threshold (being exactly at the threshold is not enough). Each policy then
+decides how much to order. The simulation just calls
+policy.order_quantity(stock), so it works the same with any policy.
 
-order_quantity works on a single int or on a NumPy array with one entry
-per product (the engine passes the whole array at once).
+order_quantity accepts a single number or a NumPy array with one value per
+product, so all products can be handled in one go.
 """
 
 import numpy as np
 
 
 def _check_int(value: object, name: str, minimum: int) -> None:
-    """Raise ValueError unless value is an int >= minimum (bool is rejected)."""
+    """Raise ValueError unless value is an int >= minimum."""
     if not isinstance(value, int) or isinstance(value, bool) or value < minimum:
         raise ValueError(f"{name} must be an integer >= {minimum}, got {value!r}")
 
@@ -28,7 +28,7 @@ class ReplenishmentPolicy:
         self.threshold = threshold
 
     def order_quantity(self, stock: np.ndarray | int) -> np.ndarray:
-        """Units to order for end-of-day stock; 0 where stock >= threshold."""
+        """Units to order for end-of-day stock; order nothin (0) where stock >= threshold."""
         return np.where(stock < self.threshold, self._quantity_when_below(stock), 0)
 
     def _quantity_when_below(self, stock: np.ndarray | int) -> np.ndarray | int:
@@ -36,7 +36,7 @@ class ReplenishmentPolicy:
 
 
 class FixedQuantityPolicy(ReplenishmentPolicy):
-    """Below the threshold, always order the same fixed quantity."""
+    """When stock is below the threshold, always order the same amount.."""
 
     name = "fixed_quantity"
 
@@ -50,8 +50,8 @@ class FixedQuantityPolicy(ReplenishmentPolicy):
 
 
 class OrderUpToPolicy(ReplenishmentPolicy):
-    """Below the threshold, order enough to bring stock up to the target."""
-
+    """When stock is below the threshold, order just enough to get back up to the target."""
+    
     name = "order_up_to"
 
     def __init__(self, threshold: int, target: int) -> None:
@@ -64,7 +64,7 @@ class OrderUpToPolicy(ReplenishmentPolicy):
 
 
 def build_policies(policy_config: dict) -> dict[str, ReplenishmentPolicy]:
-    """Create both policies from the [policies] section of the config."""
+    """Set up both policies using the [policies] part of the config file."""
     fixed = policy_config["fixed_quantity"]
     up_to = policy_config["order_up_to"]
     policies = [
