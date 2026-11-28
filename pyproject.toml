@@ -1,0 +1,23 @@
+# Settings for the development tools (run by pre-commit and by CI).
+# Dependencies are pinned in requirements.txt, not here.
+
+# --- Ruff: linter and formatter ---------------------------------------------
+[tool.ruff]
+target-version = "py311"
+line-length = 88
+
+[tool.ruff.lint]
+# E/W: style errors, F: real bugs (unused imports, undefined names),
+# I: sorted imports, B: common bug patterns, UP: modern Python syntax.
+select = ["E", "W", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# The hand-worked example table in the docstring is wider than 88 characters.
+"tests/conftest.py" = ["E501"]
+
+# --- mypy: type checker -----------------------------------------------------
+[tool.mypy]
+python_version = "3.11"
+# Also check the body of functions that have no type hints.
+check_untyped_defs = true
+warn_unused_ignores = true
