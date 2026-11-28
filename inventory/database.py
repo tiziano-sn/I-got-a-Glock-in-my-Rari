@@ -1,19 +1,16 @@
-"""Everything SQLite: tables, imports, summaries, saved runs.   OWNER: Isabel
+"""SQLite storage for tables, imports, summaries and simulations runs.   OWNER: Isabel
+This specific module handles data validation and persistance besides the required SQL summaries. 
+Parameterised queries always use "?" placeholders , open connections
+with `with`, and imports and saved runs are wrapped in transactions.
 
-Spec: "Validation and persistence" + "Required SQL summaries".
-Rules: always use "?" placeholders (parameterised queries), open connections
-with `with`, and wrap each import/save in a transaction.
+It creates four tables: products, historical_sales, simulation_runs, daily_results. Money is stored in cents (as an integer).
+When data is imported again, identical rows are skipped. In the case that a row has the same
+key as an existing row but different values, the import raises ValueError and
+is rolled back.
 
-Tables: products, historical_sales, simulation_runs, daily_results (see
-create_tables). All money is stored as integer cents.
-
-Re-import rule: an identical row that already exists is skipped (so importing
-the same file twice keeps 720 sales rows); a row with the same key but a
-different value raises ValueError and the whole import is rolled back.
-
-Summaries (all aggregated in SQL): units_and_revenue_by_product,
-revenue_by_category (JOIN), best_sellers(start, end), simulation_runs_summary,
-historical_summary_by_product and mean_daily_demand (AVG).
+The summary functions return product sales and revenue, category revenue,
+best sellers for a date range, simulation run results, historical product
+summaries, and average daily demand.
 """
 
 import json
@@ -23,16 +20,16 @@ from typing import Any
 
 
 def create_tables(connection: sqlite3.Connection) -> None:
-    """Create the four tables without deleting existing data.
+    """Create the four tables without removing any existing data.
 
-    Call this before starting an import or saving a simulation run.
-    Opening stock means stock before that morning's deliveries.
-    All stored monetary amounts are integer cents.
+    Call this before importing data or saving a simulation run. 
+    Also, opening stock is the stock available before that morning's deliveries.
+    Moreover, all stored monetary amounts are integer cents.
     """
     if connection.in_transaction:
         raise RuntimeError("Create tables before starting an import or save.")
 
-    # SQLite needs this enabled separately on every connection.
+   # Enable foreign key checks for this connection.
     connection.execute("PRAGMA foreign_keys = ON")
 
     statements = (
