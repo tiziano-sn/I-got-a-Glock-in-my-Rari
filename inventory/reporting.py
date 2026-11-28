@@ -1,75 +1,7 @@
-"""Write the simulator's output files (CSV summaries and the plain-text report).
+"""Writes the simulator's output files: CSV summaries and the text report.
 
-All files are written with the standard-library ``csv`` module (or plain text),
-UTF-8 encoded, opened with ``newline=""`` for CSV. Running the program again
-REPLACES every output file; nothing is appended. Parent directories are created
-when missing.
-
-Units and rounding
-------------------
-* Money is held as integer cents everywhere in the program. It is converted to
-  text only here, with exact integer arithmetic (no floats), as euros with two
-  decimals, e.g. ``12345`` -> ``"123.45"``, ``-5`` -> ``"-0.05"``.
-* Fulfilment rates (units sold / units demanded) are written with 4 decimals,
-  or ``n/a`` when demand was zero.
-* Mean daily units are written with 8 decimals.
-* Dates are ISO 8601 text (``YYYY-MM-DD``).
-
-historical_summary.csv
-----------------------
-One file holding three SQL summaries. The column ``section`` says which
-summary a row belongs to; columns that do not apply to a section are empty::
-
-    product_id,days,units_sold,mean_daily_units,revenue,cost_of_goods_sold,
-    gross_profit,section,rank,name,category,start_date,end_date
-
-The first seven columns are exactly those of
-``checks/expected_historical_by_product.csv``, so each ``by_product`` row
-starts with the expected check line; filter on ``section`` to separate the
-summaries.
-
-* ``by_product``   - product_id, days, units_sold, mean_daily_units, revenue,
-  cost_of_goods_sold, gross_profit (same columns and formatting as
-  ``checks/expected_historical_by_product.csv``).
-* ``by_category``  - category, revenue (sorted by revenue, highest first).
-* ``best_sellers`` - rank (1 = most units), product_id, name, units_sold,
-  revenue.
-
-``start_date``/``end_date`` hold the historical window on every row.
-
-daily_simulation.csv
---------------------
-One row per (run, day, product)::
-
-    run_id,scenario,policy,day,product_id,opening_stock,received,demand,sold,
-    lost,closing_stock,ordered,revenue,cogs,holding_cost,order_cost,
-    operating_result
-
-Quantities are units; money columns are euros with 2 decimals.
-``operating_result = revenue - cogs - holding_cost - order_cost`` for that row.
-``day`` starts at 1. ``ordered`` is placed at the end of the day and arrives
-the next morning (``received``).
-
-policy_comparison.csv
----------------------
-One row per (run, product); for every run the per-product rows come first,
-in the order of the summary, followed by the shop total (``product_id`` =
-``SHOP``)::
-
-    run_id,scenario,policy,product_id,units_demanded,units_sold,units_lost,
-    fulfilment_rate,revenue,cogs,gross_profit,holding_cost,order_cost,
-    operating_result,final_stock,final_inventory_value,outstanding_order
-
-``final_inventory_value`` is unsold stock at purchase cost, reported separately
-(not deducted as cost of goods sold). ``outstanding_order`` is the quantity
-ordered on the final day: its order cost is charged, but it is not part of
-``final_stock``.
-
-report.txt
-----------
-Plain text: configuration and seed, historical window, shop-level comparison
-of all runs, per-product table for the best run, a recommendation computed
-from the numbers, assumptions and limitations.
+Money is kept in integer cents throughout and converted to euro strings only here.
+Every run overwrites the previous output files.
 """
 
 from __future__ import annotations
@@ -178,13 +110,7 @@ LIMITATIONS = [
 
 
 def cents_to_text(cents: int) -> str:
-    """Format integer cents as euros with two decimals using integer arithmetic.
-
-    >>> cents_to_text(12345)
-    '123.45'
-    >>> cents_to_text(-5)
-    '-0.05'
-    """
+    """12345 -> '123.45', -5 -> '-0.05' (integer maths, no floats)."""
     value = int(cents)
     sign = "-" if value < 0 else ""
     euros, rest = divmod(abs(value), 100)
@@ -208,17 +134,7 @@ def write_historical_summary(
     best_sellers: list[tuple],
     date_range: tuple[str, str],
 ) -> None:
-    """Write the three historical SQL summaries to one CSV (replaces the file).
-
-    Args:
-        path: Output file (historical_summary.csv).
-        by_product: Rows ``(product_id, days, units_sold, mean_daily_units,
-            revenue_cents, cogs_cents, gross_profit_cents)``.
-        by_category: Rows ``(category, revenue_cents)``.
-        best_sellers: Rows ``(product_id, name, units_sold, revenue_cents)``,
-            already sorted best first.
-        date_range: ``(start_date, end_date)`` of the historical window.
-    """
+    """Write the three historical SQL summaries to one CSV, split by the 'selection' column."""
     _prepare(path)
     start, end = date_range
     empty = dict.fromkeys(HISTORICAL_COLUMNS, "")
@@ -268,7 +184,7 @@ def write_historical_summary(
 
 
 def write_daily_simulation(path: Path, rows: list[dict]) -> None:
-    """Write one CSV row per (run, day, product) (replaces the file).
+    """One row per (run, day, product) (replaces the file).
 
     Each input dict comes from ``simulation.daily_rows()`` plus ``run_id`` and
     ``scenario``; money keys end in ``_cents`` and are written as euros.
@@ -295,7 +211,7 @@ def write_daily_simulation(path: Path, rows: list[dict]) -> None:
 
 
 def _measure_cells(measures: Mapping[str, Any]) -> list[str]:
-    """Format one summary row (from ``simulation.summarise``) for output."""
+    """One summary row (from ``simulation.summarise``) for output."""
     cells = []
     for name in MEASURE_COLUMNS:
         value = measures[name]
@@ -309,7 +225,7 @@ def _measure_cells(measures: Mapping[str, Any]) -> list[str]:
 
 
 def _ordered_keys(summary: Mapping[str, Any]) -> list[str]:
-    """Product keys in summary order, with SHOP moved to the end."""
+    """Products in their original order, SHOP last."""
     keys = [key for key in summary if key != SHOP]
     if SHOP in summary:
         keys.append(SHOP)
@@ -317,10 +233,10 @@ def _ordered_keys(summary: Mapping[str, Any]) -> list[str]:
 
 
 def write_policy_comparison(path: Path, comparisons: list[dict]) -> None:
-    """Write aggregate measures per (run, product) plus SHOP totals (replaces).
-
+    """One row per (run, product), with the SHOP total at the end of each run.
+    
     Each comparison is ``{"run_id", "scenario", "policy", "summary"}`` where
-    ``summary`` is the output of ``simulation.summarise``. Within each run the
+    ``summary`` is the output of ``simulation.summarise``. Within each run, the
     product rows come first and the SHOP row last.
     """
     _prepare(path)
@@ -340,16 +256,12 @@ def write_policy_comparison(path: Path, comparisons: list[dict]) -> None:
                     ]
                 )
 
-
-# --------------------------------------------------------------------------
-# report.txt helpers
-# --------------------------------------------------------------------------
-
+# report.txt 
 
 def _table(
     headers: Sequence[str], rows: Iterable[Sequence[Any]], left: int = 1
 ) -> list[str]:
-    """Render a plain-text table: the first ``left`` columns left-aligned."""
+    """Plain-text table; the first `left` columns are left-aligned, the rest right."""
     body = [[str(cell) for cell in row] for row in rows]
     widths = [len(h) for h in headers]
     for row in body:
@@ -367,7 +279,7 @@ def _table(
 
 
 def _flatten(value: Any, prefix: str = "") -> list[tuple[str, str]]:
-    """Flatten nested config dicts into ``(dotted.key, text)`` pairs."""
+    """Turn the nested config into (dotted.key, text) pairs."""
     if isinstance(value, Mapping):
         pairs: list[tuple[str, str]] = []
         for key, item in value.items():
@@ -376,8 +288,7 @@ def _flatten(value: Any, prefix: str = "") -> list[tuple[str, str]]:
     if value is None:
         text = "none"
     elif isinstance(value, Path):
-        # Relative to the working directory when possible, so the report
-        # does not depend on (or reveal) where the project folder lives.
+        # Don't leak the full local path into the report.
         if not value.is_absolute():
             text = str(value)
         elif value.is_relative_to(Path.cwd()):
@@ -403,14 +314,14 @@ def _shop(run: Mapping[str, Any]) -> Mapping[str, Any]:
 
 
 def _rank(runs: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
-    """Runs sorted by SHOP operating result, highest first (stable on ties)."""
+    """Best shop operating result first."""
     return sorted(runs, key=lambda run: _shop(run)["operating_result"], reverse=True)
 
 
 def _recommendation(
     comparisons: Sequence[Mapping[str, Any]], currency: str
 ) -> list[str]:
-    """Build the recommendation text from the numbers (never hard-coded)."""
+    """Build the recommendation text from the numbers."""
     if not comparisons:
         return ["No simulation runs were available, so no recommendation is made."]
 
@@ -496,11 +407,7 @@ RUNS_SUMMARY_COLUMNS = [
 
 
 def write_runs_summary(path: Path, runs: list[tuple]) -> None:
-    """Write simulation_runs_summary.csv from database.simulation_runs_summary.
-
-    One row per run saved in the database (all runs ever saved, because runs
-    are appended); money columns in euros with 2 decimals.
-    """
+    """Every run saved in the database (runs are appended, so this grows over time)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as file:
         writer = csv.writer(file)
@@ -519,15 +426,7 @@ def write_report(
     products: dict[str, dict],
     date_range: tuple[str, str],
 ) -> None:
-    """Write report.txt: configuration, comparison, recommendation (replaces).
-
-    Args:
-        path: Output file (report.txt).
-        comparisons: ``{"run_id", "scenario", "policy", "summary"}`` per run.
-        config: Validated configuration from ``config.load_and_validate``.
-        products: product_id -> product record (needs ``name``).
-        date_range: ``(start_date, end_date)`` of the historical data.
-    """
+    """Write report.txt: configuration, comparison, recommendation"""
     _prepare(path)
     currency = str(config.get("currency", "EUR"))
     lines: list[str] = [
