@@ -34,3 +34,4 @@ passed again.
 - Isabel: TODO
 - Tiziano: TODO
 - Trinidad: TODO
+- Szonja: Used Claude to review the early module plans against the specification, which flagged risks such as float-to-cents rounding and SQLite connection handling.
