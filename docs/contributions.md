@@ -11,6 +11,7 @@ the group: it is left open where we have no record of who reviewed what.
 | Tiziano | `inventory/demand.py`, `inventory/policies.py` (base class + two subclasses), `inventory/simulation.py` (engine, totals, daily rows, storage hook) | `test_policies.py`, `test_simulation.py`, `conftest.py` | TODO: fill in |
 | Trinidad | `inventory/storage.py`: initial-stock capacity check, `allocate()` with the two allocation rules | `test_storage.py` | TODO: fill in |
 | Pieter | Integration: `inventory/pipeline.py`, the `import`/`summary`/`simulate`/`all` commands in `main.py`, `inventory/reporting.py`, `make_order_limiter` in `storage.py`, README and docs. Done with AI assistance (see `ai_use.md`). | TODO: fill in | TODO: fill in |
+|Szonja|design note `docs/design_note.md`, AI-use statement `ai_use.md`, presentation slides, representative outputs in results | `test_pipeline.py`, `test_reporting.py` |	TODO: fill in
 
 ## Shared design decisions
 - **Integer cents** for every stored and simulated amount (`1.20` → `120`). Converted
