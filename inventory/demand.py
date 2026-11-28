@@ -1,23 +1,24 @@
-"""Generate future demand with NumPy.                   OWNER: Tiziano
+"""Generate future demand with NumPy.
 
-Why Poisson: daily demand is a whole number of customers' purchases that
-varies randomly from day to day around a stable average. A Poisson
-distribution with mean = the historical daily average produces exactly
-that: non-negative integer counts, most of them close to the average,
-occasionally much higher or lower.
+We used Poisson distribution as daily demand is a whole number of customers' purchases
+that varies randomly from day to day around a stable average.
+A Poisson distribution uses the historical daily average to generate random,
+non-negative whole-number demand for each day.
 
-Generate the array ONCE per comparison and give the SAME array to every
-policy and storage rule, so differences in results are not caused by luck.
+We generate demand once and give every policy the same customers,
+so nobody wins just by getting lucky.
 """
 
 import numpy as np
 
 
 def generate_demand(means: dict[str, float], days: int, seed: int) -> np.ndarray:
-    """Return a (days, n_products) array of Poisson demand.
+    """This function returns a demand array with one row per day
+    and one column per product.
 
-    Columns follow sorted(product_id), the same order the engine uses.
-    The same means, days and seed always give the same array.
+    Products are ordered by ID to match the engine. The same inputs and seed
+    produce the same array each time.
+
     """
     if days < 1:
         raise ValueError(f"days must be at least 1, got {days}")
