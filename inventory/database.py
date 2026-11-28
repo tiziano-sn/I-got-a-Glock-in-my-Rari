@@ -8,9 +8,10 @@ When data is imported again, identical rows are skipped. In the case that a row 
 key as an existing row but different values, the import raises ValueError and
 is rolled back.
 
-The summary functions return product sales and revenue, category revenue,
-best sellers for a date range, simulation run results, historical product
-summaries, and average daily demand.
+The summary functions return product sales and revenue (units_and_revenue_by_product), 
+category revenue (revenue_by_category (JOIN)),
+best sellers for a date range (best_sellers), simulation run results (simulation_runs_summary), historical product
+summaries (historical_summary_by_product) and average daily demand (mean_daily_demand).
 """
 
 import json
@@ -113,7 +114,7 @@ def _to_sale_tuple(sale: Mapping[str, Any]) -> tuple[str, str, int]:
 def import_products(
     connection: sqlite3.Connection, products: Iterable[Mapping[str, Any]]
 ) -> int:
-    """Import products in one transaction. Returns count of newly inserted rows."""
+    """Import products in one transaction and return the number of new rows added."""
     if connection.in_transaction:
         raise RuntimeError("Finish active transaction before calling import_products.")
 
@@ -161,7 +162,7 @@ def import_products(
 def import_sales(
     connection: sqlite3.Connection, sales: Iterable[Mapping[str, Any]]
 ) -> int:
-    """Import historical sales in one transaction; return the newly inserted count."""
+    """Import sales records and return the number of new rows added."""
     if connection.in_transaction:
         raise RuntimeError("Finish active transaction before calling import_sales.")
 
@@ -202,7 +203,7 @@ def import_sales(
 def units_and_revenue_by_product(
     connection: sqlite3.Connection,
 ) -> list[tuple[Any, ...]]:
-    """Return (product_id, name, total_units_sold, total_revenue_cents) per product."""
+    """Return Return each product's units sold and revenue (product_id, name, total_units_sold, total_revenue_cents)."""
     cursor = connection.execute(
         """
         SELECT
@@ -223,7 +224,7 @@ def units_and_revenue_by_product(
 def revenue_by_category(
     connection: sqlite3.Connection,
 ) -> list[tuple[Any, ...]]:
-    """Return (category, total_revenue_cents) using an explicit JOIN."""
+    """Return total revenue for each category(category, total_revenue_cents) using an explicit JOIN."""
     cursor = connection.execute(
         """
         SELECT
@@ -244,7 +245,7 @@ def best_sellers(
     start_date: str,
     end_date: str,
 ) -> list[tuple[Any, ...]]:
-    """Return (product_id, name, units_sold, revenue_cents) within a date range."""
+    """Return sales totals for each product within the given date range.(product_id, name, units_sold, revenue_cents)."""
     cursor = connection.execute(
         """
         SELECT
@@ -296,7 +297,7 @@ def simulation_runs_summary(
 
 
 def mean_daily_demand(connection: sqlite3.Connection) -> dict[str, float]:
-    """Return {product_id: average daily units sold} calculated with AVG in SQL."""
+    """Return the average daily units sold for each product ({product_id: average daily units sold}) calculated with AVG in SQL."""
     cursor = connection.execute(
         """
         SELECT
@@ -329,7 +330,7 @@ DAILY_COLUMNS = (
 
 
 def _to_daily_row_tuple(run_id: int, row: Mapping[str, Any]) -> tuple[Any, ...]:
-    """Put one daily result dict (from simulation.daily_rows) in column order."""
+    """Return a daily result dict (from simulation.daily_rows) in column order."""
     return (run_id, *(row[column] for column in DAILY_COLUMNS))
 
 
@@ -338,7 +339,7 @@ def save_run(
     run_info: Mapping[str, Any],
     daily_rows: Sequence[Mapping[str, Any]],
 ) -> int:
-    """Save a run and all its daily rows in one transaction; return its run_id."""
+    """Save a simulation run and its daily results, then return its ID."""
     if connection.in_transaction:
         raise RuntimeError("Finish active transaction before calling save_run.")
 
@@ -347,13 +348,13 @@ def save_run(
     policy = str(run_info["policy"])
     scenario = str(run_info["scenario"])
     seed = int(run_info["seed"])
-    # The effective configuration is stored as JSON so every run can be traced
-    # back to the exact settings and seed that produced it.
+    # The settings are stored as JSON and seed used for this run so they can be checked later.
+    
     config_json = json.dumps(run_info["config"], sort_keys=True)
 
     with connection:
         connection.execute("BEGIN")
-        # created_at is filled in by SQLite (DEFAULT CURRENT_TIMESTAMP).
+        # SQLite fills in created_at automatically.
         cursor = connection.execute(
             """
             INSERT INTO simulation_runs (policy, scenario, seed, config_json)
@@ -385,7 +386,7 @@ def save_run(
 def historical_summary_by_product(
     connection: sqlite3.Connection,
 ) -> list[tuple[str, int, int, float, int, int, int]]:
-    """Return one row per product for historical_summary.csv.
+    """Return one row per product for historical_summary.csv. Meaning sales and profit figures for each product.
 
     Columns: (product_id, days, units_sold, mean_daily_units, revenue_cents,
     cogs_cents, gross_profit_cents).
