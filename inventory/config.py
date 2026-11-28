@@ -1,38 +1,41 @@
-"""Read and validate the TOML configuration file.        OWNER: Matthew
-
-Spec: section 2 "configuration" + "Simulation conventions".
+"""So basically config.py is the module that reads and validates the TOML
+configuration file and makes sure everything makes sense.
 
 Public interface:
-    load_config(path)                  -> raw dictionary from the TOML file
-    validate_config(raw, config_path)  -> clean "effective config" dictionary
-    load_and_validate(path)            -> both steps in one call
-    ConfigError                        -> raised for every configuration problem
-
-Relative paths in [files] are resolved against the folder that contains the
-TOML file, not the folder you run the program from.
-"""
+    load_config(path)
+        Reads the TOML file and turns it into a dictionary.
+    validate_config(raw, config_path)
+        Goes through the dictionary to check that everything checks out
+        (is it the right type of value, or is it missing?).
+    load_and_validate(path)
+        Both steps in one call.
+    ConfigError
+        Raised when the TOML file is trippin' LOL"""
 
 import tomllib
 from pathlib import Path
 
 from inventory.storage import ALLOCATION_RULES
 
-# The extensions this application supports. "" = core only (for development).
+# The extensions this application supports.
 ALLOWED_EXTENSIONS = {"", "storage"}
-# The allocation rules implemented in storage.py.
+# These are the allocation rules implemented in storage.py.
 ALLOWED_ALLOCATION_RULES = set(ALLOCATION_RULES)
 # The keys that must be present in the [files] section.
 FILE_KEYS = ("products", "historical_sales", "database", "output_directory")
 
 
 class ConfigError(Exception):
-    """Raised when the TOML configuration is missing, malformed or invalid."""
+    """This class raises an error when the TOML configuration
+    is TRIPPIN': meaning its missing, malformed or invalid."""
 
 
 def load_config(path: Path) -> dict:
-    """Read a TOML file into a dictionary, raising ConfigError if impossible."""
+    """This reads the TOML file and returns it as a dictionary,
+    raising ConfigError if impossible."""
     try:
         # tomllib needs the file opened in binary mode ("rb").
+        # So we insert Path.open() to check if the code is in binary mode.
         with path.open("rb") as file:
             return tomllib.load(file)
     except FileNotFoundError:
@@ -41,13 +44,14 @@ def load_config(path: Path) -> dict:
         raise ConfigError(f"{path.name} is not valid TOML: {error}") from error
 
 
-# ---------------------------------------------------------------------------
-# Small helpers: each one checks a single thing and gives a clear message.
-# ---------------------------------------------------------------------------
+# each function below is a helper function that checks if the config file is valid
+# and returns the value of the key if it is valid.
+# If not, it raises a ConfigError.
 
 
 def _get_section(config: dict, name: str) -> dict:
-    """Return the section [name] (e.g. "costs"), or raise if it is missing."""
+    """This function reads each line of the TOML file as a dictionary.
+    if the line has a value that is missing it raises a ConfigError."""
     section = config.get(name)
     if not isinstance(section, dict):
         raise ConfigError(f"Missing section [{name}]")
@@ -55,18 +59,23 @@ def _get_section(config: dict, name: str) -> dict:
 
 
 def _get(section: dict, key: str, expected_type, section_name: str):
-    """Return section[key] after checking that it exists and has the right type."""
+    """From every section in the dictionary it returns a key and checks if the key
+    is the right type
+    if there is no key or its the wrong type it raises a ConfigError."""
     if key not in section:
         raise ConfigError(f"Missing key '{key}' in [{section_name}]")
     value = section[key]
-    # In Python, True and False count as ints, so reject booleans explicitly.
+    # checks that the key is in the section
     if isinstance(value, bool) or not isinstance(value, expected_type):
         raise ConfigError(f"[{section_name}] {key} has the wrong type: got {value!r}")
+    # if the key is in the section it checks if its a boolean type
+    # if the key right type it returns the value of the key.
     return value
 
 
 def _get_int(section: dict, key: str, section_name: str, minimum: int) -> int:
-    """Return an integer that is at least `minimum`."""
+    """For keys that require it, it returns a whole number (integer)
+    checking it with the minimum value."""
     value = _get(section, key, int, section_name)
     if value < minimum:
         raise ConfigError(f"[{section_name}] {key} must be >= {minimum}, got {value}")
@@ -74,24 +83,22 @@ def _get_int(section: dict, key: str, section_name: str, minimum: int) -> int:
 
 
 def _get_non_negative_number(section: dict, key: str, section_name: str) -> float:
-    """Return a number (int or float) that is >= 0, as a float."""
+    """it returns a number (float) checking it with the minimum value of 0."""
     value = _get(section, key, (int, float), section_name)
     if value < 0:
         raise ConfigError(f"[{section_name}] {key} must be >= 0, got {value}")
     return float(value)
 
 
-# ---------------------------------------------------------------------------
-# The main validation function.
-# ---------------------------------------------------------------------------
+# The main function that goes through the settings file section by section.
 
 
 def validate_config(config: dict, config_path: Path) -> dict:
-    """Check every setting and return a clean, effective configuration.
-
-    Raises ConfigError with a clear message at the first problem found.
-    """
-    # [files]: every path is resolved relative to the TOML file's folder.
+    """This function checks every section of the TOML file and returns
+    a clean dictionary with the validated configuration.
+    if something is wrong it raises a ConfigError"""
+    # the four files paths are turned into a dictionary of Path objects,
+    # resolved against the folder that contains the TOML file.
     files = _get_section(config, "files")
     base_folder = config_path.resolve().parent
     paths = {}
@@ -99,12 +106,16 @@ def validate_config(config: dict, config_path: Path) -> dict:
         relative_path = _get(files, key, str, "files")
         paths[key] = (base_folder / relative_path).resolve()
 
-    # [simulation]
+    # [simulation] ==> this section gives us the number of days we
+    #  need to simulate and the seed for the random number generator.
+    # [days]==> gives us how many days we need to simulate (minimum=1)
+    # [seed]==> gives us the seed for the random number generator (minimum=0)
     simulation = _get_section(config, "simulation")
     days = _get_int(simulation, "days", "simulation", minimum=1)
     seed = _get_int(simulation, "seed", "simulation", minimum=0)
 
-    # [demand]: only the Poisson model is implemented.
+    # [demand]==> gives us the demand model using only the Poisson model
+
     demand = _get_section(config, "demand")
     model = _get(demand, "model", str, "demand")
     if model != "poisson":
