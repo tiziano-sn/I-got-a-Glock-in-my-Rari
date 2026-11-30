@@ -13,6 +13,7 @@ from typing import Any
 
 SHOP = "SHOP"
 
+# One CSV holds three summaries; each row fills only its own columns.
 HISTORICAL_COLUMNS = [
     "product_id",
     "days",
@@ -29,6 +30,7 @@ HISTORICAL_COLUMNS = [
     "end_date",
 ]
 
+# Quantities and money kept apart because they are formatted differently.
 DAILY_QUANTITY_COLUMNS = [
     "opening_stock",
     "received",
@@ -50,6 +52,7 @@ DAILY_COLUMNS = [
     "operating_result",
 ]
 
+# Measures formatted as euros; the rest are units or the fulfilment rate.
 MONEY_MEASURES = {
     "revenue",
     "cogs",
@@ -76,6 +79,7 @@ MEASURE_COLUMNS = [
 ]
 COMPARISON_COLUMNS = ["run_id", "scenario", "policy", "product_id", *MEASURE_COLUMNS]
 
+# Fixed report text (spec requires assumptions + at least two limitations).
 ASSUMPTIONS = [
     "Historical sales equal historical demand, because the shop had no "
     "stockouts in the historical period.",
@@ -108,9 +112,12 @@ LIMITATIONS = [
     "and stockouts have no effect on future demand.",
 ]
 
+# formating
 
 def cents_to_text(cents: int) -> str:
     """12345 -> '123.45', -5 -> '-0.05' (integer maths, no floats)."""
+    # divmod splits into euros and cents; sign handled separately.
+    # CHECK: int() truncates floats
     value = int(cents)
     sign = "-" if value < 0 else ""
     euros, rest = divmod(abs(value), 100)
@@ -119,6 +126,7 @@ def cents_to_text(cents: int) -> str:
 
 def _rate_to_text(rate: float | None) -> str:
     """Format a fulfilment rate with 4 decimals, or 'n/a' when undefined."""
+    #  None = zero demand, so the rate is not applicable.
     return "n/a" if rate is None else f"{rate:.4f}"
 
 
@@ -126,6 +134,7 @@ def _prepare(path: Path) -> None:
     """Create the parent directory of ``path`` if it does not exist."""
     path.parent.mkdir(parents=True, exist_ok=True)
 
+# CSV writers
 
 def write_historical_summary(
     path: Path,
@@ -134,7 +143,8 @@ def write_historical_summary(
     best_sellers: list[tuple],
     date_range: tuple[str, str],
 ) -> None:
-    """Write the three historical SQL summaries to one CSV, split by the 'selection' column."""
+    """Write the three historical SQL summaries to one CSV, split by the 'section' column."""
+    # Each SQL tuple becomes a dict row; **empty fills unused columns with "".
     _prepare(path)
     start, end = date_range
     empty = dict.fromkeys(HISTORICAL_COLUMNS, "")
@@ -162,6 +172,7 @@ def write_historical_summary(
                 "revenue": cents_to_text(revenue),
             }
         )
+    # Rank comes from list order, so SQL must return best sellers sorted
     for rank, (pid, name, units, revenue) in enumerate(best_sellers, start=1):
         rows.append(
             {
@@ -178,6 +189,7 @@ def write_historical_summary(
         writer = csv.DictWriter(file, fieldnames=HISTORICAL_COLUMNS)
         writer.writeheader()
         for row in rows:
+            # CHECK: same dates on every row. Wrong if the best-seller range is narrower than the full history.
             row["start_date"] = start
             row["end_date"] = end
             writer.writerow(row)
@@ -185,9 +197,9 @@ def write_historical_summary(
 
 def write_daily_simulation(path: Path, rows: list[dict]) -> None:
     """One row per (run, day, product) (replaces the file).
-
     Each input dict comes from ``simulation.daily_rows()`` plus ``run_id`` and
     ``scenario``; money keys end in ``_cents`` and are written as euros.
+    Operating result is recomputed here in cents before formatting.
     """
     _prepare(path)
     with path.open("w", encoding="utf-8", newline="") as file:
@@ -212,6 +224,7 @@ def write_daily_simulation(path: Path, rows: list[dict]) -> None:
 
 def _measure_cells(measures: Mapping[str, Any]) -> list[str]:
     """One summary row (from ``simulation.summarise``) for output."""
+    # Picks the format by measure name: rate, money or units
     cells = []
     for name in MEASURE_COLUMNS:
         value = measures[name]
@@ -234,10 +247,10 @@ def _ordered_keys(summary: Mapping[str, Any]) -> list[str]:
 
 def write_policy_comparison(path: Path, comparisons: list[dict]) -> None:
     """One row per (run, product), with the SHOP total at the end of each run.
-    
     Each comparison is ``{"run_id", "scenario", "policy", "summary"}`` where
     ``summary`` is the output of ``simulation.summarise``. Within each run, the
     product rows come first and the SHOP row last.
+    Outer loop = runs, inner loop = products (+ SHOP).
     """
     _prepare(path)
     with path.open("w", encoding="utf-8", newline="") as file:
@@ -262,6 +275,8 @@ def _table(
     headers: Sequence[str], rows: Iterable[Sequence[Any]], left: int = 1
 ) -> list[str]:
     """Plain-text table; the first `left` columns are left-aligned, the rest right."""
+    # Column width = longest cell. Text left-aligned, numbers right-aligned.
+    # strict=True raises an error if a row has the wrong number of cells.
     body = [[str(cell) for cell in row] for row in rows]
     widths = [len(h) for h in headers]
     for row in body:
@@ -280,6 +295,8 @@ def _table(
 
 def _flatten(value: Any, prefix: str = "") -> list[tuple[str, str]]:
     """Turn the nested config into (dotted.key, text) pairs."""
+    # Recursive: {"simulation": {"seed": 2026}} -> ("simulation.seed", "2026").
+    # Absolute paths are shortened so the report hides local folders.
     if isinstance(value, Mapping):
         pairs: list[tuple[str, str]] = []
         for key, item in value.items():
@@ -289,6 +306,7 @@ def _flatten(value: Any, prefix: str = "") -> list[tuple[str, str]]:
         text = "none"
     elif isinstance(value, Path):
         # Don't leak the full local path into the report.
+        # CHECK: only works if paths are Path objects, not plain strings.
         if not value.is_absolute():
             text = str(value)
         elif value.is_relative_to(Path.cwd()):
@@ -322,13 +340,17 @@ def _recommendation(
     comparisons: Sequence[Mapping[str, Any]], currency: str
 ) -> list[str]:
     """Build the recommendation text from the numbers."""
+    Steps: 1) split constrained/unconstrained runs  2) best + runner-up 3) cost of the storage limit  4) best allocation rule per policy
     if not comparisons:
         return ["No simulation runs were available, so no recommendation is made."]
 
+    # Step 1: only storage-constrained runs are feasible, so prefer them.
+    # CHECK: relies on scenario names starting with "storage" (also in write_report).
     constrained = [r for r in comparisons if str(r["scenario"]).startswith("storage")]
     unconstrained = [r for r in comparisons if r not in constrained]
     candidates = constrained or list(comparisons)
     ranked = _rank(candidates)
+    # Step 2: recommend the top run, then the runner-up and the gap
     best = ranked[0]
     best_shop = _shop(best)
     scope = "storage-constrained runs" if constrained else "runs"
@@ -348,6 +370,7 @@ def _recommendation(
             f"{cents_to_text(gap)} {currency} lower "
             f"({_shop(runner)['units_lost']} units lost)."
         )
+    # Step 3: compare with the best unconstrained run (same policy if possible)
     if constrained and unconstrained:
         same_policy = [r for r in unconstrained if r["policy"] == best["policy"]]
         reference = _rank(same_policy or unconstrained)[0]
@@ -357,6 +380,8 @@ def _recommendation(
             effect = f"costs {cents_to_text(gap)} {currency} of operating result"
         else:
             # Capping orders can help: less overstock means less holding cost.
+            # Compare holding and order cost differences first.
+            # units lost = reference vs constrained. Use one order.
             effect = (
                 f"improves the operating result by {cents_to_text(-gap)} "
                 f"{currency}, mainly through lower holding cost "
@@ -369,6 +394,7 @@ def _recommendation(
             f"{best_shop['units_lost']} units lost). Unconstrained runs ignore "
             f"the capacity, so they are a reference, not a feasible option."
         )
+    # Step 4: for each policy, which allocation rule won and by how much
     if constrained:
         policies = list(dict.fromkeys(r["policy"] for r in constrained))
         for policy in policies:
@@ -412,12 +438,14 @@ def write_runs_summary(path: Path, runs: list[tuple]) -> None:
     with path.open("w", encoding="utf-8", newline="") as file:
         writer = csv.writer(file)
         writer.writerow(RUNS_SUMMARY_COLUMNS)
+        #CHECK: SQL must return columns in exactly this order (policy before scenario); *money takes the rest with no count check.
         for run_id, created, policy, scenario, seed, sold, lost, *money in runs:
             writer.writerow(
                 [run_id, created, policy, scenario, seed, sold, lost]
                 + [cents_to_text(int(amount)) for amount in money]
             )
 
+# report assembly
 
 def write_report(
     path: Path,
@@ -427,6 +455,7 @@ def write_report(
     date_range: tuple[str, str],
 ) -> None:
     """Write report.txt: configuration, comparison, recommendation"""
+    # Builds a list of lines section by section, then writes it once.
     _prepare(path)
     currency = str(config.get("currency", "EUR"))
     lines: list[str] = [
@@ -442,6 +471,7 @@ def write_report(
     ]
     lines.extend(f"{key} = {text}" for key, text in _flatten(config))
 
+    # one row per run, SHOP totals only
     lines += ["", "Shop-level comparison", "-" * 21]
     shop_headers = [
         "run",
@@ -487,6 +517,7 @@ def write_report(
     lines += ["", "Recommendation", "-" * 14]
     lines += _recommendation(comparisons, currency)
 
+    # Per-product detail for the recommended run 
     if comparisons:
         constrained = [
             r for r in comparisons if str(r["scenario"]).startswith("storage")
