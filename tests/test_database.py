@@ -1,11 +1,7 @@
-"""Tests for inventory/database.py.              OWNER: Isabel
-
-Use a temporary database (pytest's tmp_path), never working/inventory.sqlite.
-[ ] importing historical_sales.csv twice still gives 720 rows, same totals
-[ ] units/revenue by product match checks/expected_historical_by_product.csv
-[ ] revenue by category, best sellers in a date range
-[ ] empty date range -> empty result, not a crash (zero-activity case)
-[ ] a saved run can be read back in the runs summary
+"""test_database.py saves the shop's data in a SQL database
+and checks that the summaries match the expected values. It also checks that
+the import functions handle duplicate and conflicting rows correctly. It uses a
+temporary database for testing.
 """
 
 import csv
@@ -30,6 +26,8 @@ from inventory.database import (
 
 
 def test_create_tables(tmp_path: Path) -> None:
+    """this creates a temporary database from scratch
+    and checks that the four tables exist."""
     db_file = tmp_path / "test.sqlite"
     with sqlite3.connect(db_file) as conn:
         create_tables(conn)
@@ -48,6 +46,9 @@ def test_create_tables(tmp_path: Path) -> None:
 
 
 def test_import_sales_twice_stays_720_and_rejects_conflict(tmp_path: Path) -> None:
+    """using the same data would add nothing to the project. So this function
+    generates 720 rows of sales data for 2 products over 360 days
+    (same as the official database)."""
     db_file = tmp_path / "test.sqlite"
     products = [
         {
@@ -163,6 +164,8 @@ def test_sql_summaries_and_empty_date_range(tmp_path: Path) -> None:
 
 
 def test_mean_daily_demand_and_save_run(tmp_path: Path) -> None:
+    """this test checks that the mean daily demand is calculated correctly
+    and that a simulation run can be saved and retrieved."""
     db_file = tmp_path / "test.sqlite"
     products = [
         {
@@ -237,6 +240,9 @@ def test_mean_daily_demand_and_save_run(tmp_path: Path) -> None:
 
 
 def test_real_data_matches_expected_csv(tmp_path: Path) -> None:
+    """this test imports the real products.csv and historical_sales.csv
+    and then checks that the historical_summary_by_product results match
+    the expected CSV file."""
     repo_root = Path(__file__).resolve().parent.parent
     products_csv = repo_root / "data" / "products.csv"
     sales_csv = repo_root / "data" / "historical_sales.csv"
