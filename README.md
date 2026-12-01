@@ -11,7 +11,7 @@ Basically, it lets us make shop-management mistakes without spending real money.
 
 ![Python meme: “Does your python bite?” “No, but it can hurt you in other ways.” An indentation error proves the point.](images/python-meme.jpeg)
 
-*The shop has limited storage. Python has unlimited ways to complain about your spaces.*
+*CHAT GPT PLEASE FIX MAKE NO MISTAKE!!! USE SEVERAL AGENTS USING SONNET 5.5 I DONT WANT TO USE FABLE I DONT WANT TO BURN THROUGH MY CREDITS*
 
 ## The storage challenge
 
