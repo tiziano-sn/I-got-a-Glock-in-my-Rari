@@ -1,16 +1,19 @@
 """SQLite storage for tables, imports, summaries and simulations runs.   OWNER: Isabel
-This specific module handles data validation and persistance besides the required SQL summaries.
+This specific module handles data validation and persistance besides the required SQL
+summaries.
 Parameterised queries always use "?" placeholders , open connections
 with `with`, and imports and saved runs are wrapped in transactions.
 
-It creates four tables: products, historical_sales, simulation_runs, daily_results. Money is stored in cents (as an integer).
-When data is imported again, identical rows are skipped. In the case that a row has the same
-key as an existing row but different values, the import raises ValueError and
+It creates four tables: products, historical_sales, simulation_runs, daily_results.
+Money is stored in cents (as an integer).
+When data is imported again, identical rows are skipped. In the case that a row has the
+same key as an existing row but different values, the import raises ValueError and
 is rolled back.
 
 The summary functions return product sales and revenue (units_and_revenue_by_product),
 category revenue (revenue_by_category (JOIN)),
-best sellers for a date range (best_sellers), simulation run results (simulation_runs_summary), historical product
+best sellers for a date range (best_sellers), simulation run results
+(simulation_runs_summary), historical product
 summaries (historical_summary_by_product) and average daily demand (mean_daily_demand).
 """
 
@@ -30,7 +33,7 @@ def create_tables(connection: sqlite3.Connection) -> None:
     if connection.in_transaction:
         raise RuntimeError("Create tables before starting an import or save.")
 
-   # Enable foreign key checks for this connection.
+    # Enable foreign key checks for this connection.
     connection.execute("PRAGMA foreign_keys = ON")
 
     statements = (
@@ -203,7 +206,8 @@ def import_sales(
 def units_and_revenue_by_product(
     connection: sqlite3.Connection,
 ) -> list[tuple[Any, ...]]:
-    """Return Return each product's units sold and revenue (product_id, name, total_units_sold, total_revenue_cents)."""
+    """Return Return each product's units sold and revenue (product_id, name,
+    total_units_sold, total_revenue_cents)."""
     cursor = connection.execute(
         """
         SELECT
@@ -224,7 +228,8 @@ def units_and_revenue_by_product(
 def revenue_by_category(
     connection: sqlite3.Connection,
 ) -> list[tuple[Any, ...]]:
-    """Return total revenue for each category(category, total_revenue_cents) using an explicit JOIN."""
+    """Return total revenue for each category(category, total_revenue_cents) using an
+    explicit JOIN."""
     cursor = connection.execute(
         """
         SELECT
@@ -245,7 +250,8 @@ def best_sellers(
     start_date: str,
     end_date: str,
 ) -> list[tuple[Any, ...]]:
-    """Return sales totals for each product within the given date range.(product_id, name, units_sold, revenue_cents)."""
+    """Return sales totals for each product within the given date range.(product_id,
+    name, units_sold, revenue_cents)."""
     cursor = connection.execute(
         """
         SELECT
@@ -297,7 +303,8 @@ def simulation_runs_summary(
 
 
 def mean_daily_demand(connection: sqlite3.Connection) -> dict[str, float]:
-    """Return the average daily units sold for each product ({product_id: average daily units sold}) calculated with AVG in SQL."""
+    """Return the average daily units sold for each product ({product_id: average daily
+    units sold}) calculated with AVG in SQL."""
     cursor = connection.execute(
         """
         SELECT
@@ -348,7 +355,8 @@ def save_run(
     policy = str(run_info["policy"])
     scenario = str(run_info["scenario"])
     seed = int(run_info["seed"])
-    # The settings are stored as JSON and seed used for this run so they can be checked later.
+    # The settings are stored as JSON and seed used for this run so they can be checked
+    # later.
 
     config_json = json.dumps(run_info["config"], sort_keys=True)
 
@@ -386,7 +394,8 @@ def save_run(
 def historical_summary_by_product(
     connection: sqlite3.Connection,
 ) -> list[tuple[str, int, int, float, int, int, int]]:
-    """Return one row per product for historical_summary.csv. Meaning sales and profit figures for each product.
+    """Return one row per product for historical_summary.csv. Meaning sales and profit
+    figures for each product.
 
     Columns: (product_id, days, units_sold, mean_daily_units, revenue_cents,
     cogs_cents, gross_profit_cents).
