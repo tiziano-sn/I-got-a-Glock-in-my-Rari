@@ -134,8 +134,8 @@ def write_historical_summary(
     best_sellers: list[tuple],
     date_range: tuple[str, str],
 ) -> None:
-    """Write the three historical SQL summaries to one CSV,
-    split by the 'selection' column."""
+    """Write the three historical SQL summaries to one CSV, split by the 'selection'
+    column."""
     _prepare(path)
     start, end = date_range
     empty = dict.fromkeys(HISTORICAL_COLUMNS, "")
