@@ -51,7 +51,7 @@ class FixedQuantityPolicy(ReplenishmentPolicy):
 
 class OrderUpToPolicy(ReplenishmentPolicy):
     """When stock is below the threshold, order just enough to get back up to the target."""
-    
+
     name = "order_up_to"
 
     def __init__(self, threshold: int, target: int) -> None:
