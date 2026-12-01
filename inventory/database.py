@@ -1,11 +1,13 @@
 """SQLite storage for tables, imports, summaries and simulations runs.   OWNER: Isabel
-This specific module handles data validation and persistance besides the required SQL summaries. 
+This specific module handles data validation and persistance besides the required
+SQL summaries.
 Parameterised queries always use "?" placeholders , open connections
 with `with`, and imports and saved runs are wrapped in transactions.
 
-It creates four tables: products, historical_sales, simulation_runs, daily_results. Money is stored in cents (as an integer).
-When data is imported again, identical rows are skipped. In the case that a row has the same
-key as an existing row but different values, the import raises ValueError and
+It creates four tables: products, historical_sales, simulation_runs, daily_results.
+Money is stored in cents (as an integer).
+When data is imported again, identical rows are skipped. In the case that a row has
+the same key as an existing row but different values, the import raises ValueError and
 is rolled back.
 
 The summary functions return product sales and revenue, category revenue,
@@ -22,14 +24,14 @@ from typing import Any
 def create_tables(connection: sqlite3.Connection) -> None:
     """Create the four tables without removing any existing data.
 
-    Call this before importing data or saving a simulation run. 
+    Call this before importing data or saving a simulation run.
     Also, opening stock is the stock available before that morning's deliveries.
     Moreover, all stored monetary amounts are integer cents.
     """
     if connection.in_transaction:
         raise RuntimeError("Create tables before starting an import or save.")
 
-   # Enable foreign key checks for this connection.
+    # Enable foreign key checks for this connection.
     connection.execute("PRAGMA foreign_keys = ON")
 
     statements = (
