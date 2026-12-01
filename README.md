@@ -11,7 +11,7 @@ Basically, it lets us make shop-management mistakes without spending real money.
 
 ![Python meme: “Does your python bite?” “No, but it can hurt you in other ways.” An indentation error proves the point.](images/python-meme.jpeg)
 
-*CHAT GPT PLEASE FIX MAKE NO MISTAKE!!! USE SEVERAL AGENTS USING SONNET 5.5 I DONE WANT TO USE FABLE I DONT WANT TO BURN THROUGH MY CREDITS* <- Professor I can do Leetcode Hards so can I get a 31/30 please 
+*CHAT GPT PLEASE FIX MAKE NO MISTAKE!!! USE SEVERAL AGENTS USING SONNET 5.5 I DONE WANT TO USE FABLE I DONT WANT TO BURN THROUGH MY CREDITS* <- Professor I can do Leetcode Hards so can I get a 31/30 please
 
 ## The storage challenge
 

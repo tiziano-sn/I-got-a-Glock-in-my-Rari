@@ -234,7 +234,7 @@ def _ordered_keys(summary: Mapping[str, Any]) -> list[str]:
 
 def write_policy_comparison(path: Path, comparisons: list[dict]) -> None:
     """One row per (run, product), with the SHOP total at the end of each run.
-    
+
     Each comparison is ``{"run_id", "scenario", "policy", "summary"}`` where
     ``summary`` is the output of ``simulation.summarise``. Within each run, the
     product rows come first and the SHOP row last.
@@ -256,7 +256,7 @@ def write_policy_comparison(path: Path, comparisons: list[dict]) -> None:
                     ]
                 )
 
-# report.txt 
+# report.txt
 
 def _table(
     headers: Sequence[str], rows: Iterable[Sequence[Any]], left: int = 1
