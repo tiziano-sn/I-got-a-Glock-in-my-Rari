@@ -134,7 +134,8 @@ def write_historical_summary(
     best_sellers: list[tuple],
     date_range: tuple[str, str],
 ) -> None:
-    """Write the three historical SQL summaries to one CSV, split by the 'selection' column."""
+    """Write the three historical SQL summaries to one CSV,
+    split by the 'selection' column."""
     _prepare(path)
     start, end = date_range
     empty = dict.fromkeys(HISTORICAL_COLUMNS, "")
@@ -234,7 +235,7 @@ def _ordered_keys(summary: Mapping[str, Any]) -> list[str]:
 
 def write_policy_comparison(path: Path, comparisons: list[dict]) -> None:
     """One row per (run, product), with the SHOP total at the end of each run.
-    
+
     Each comparison is ``{"run_id", "scenario", "policy", "summary"}`` where
     ``summary`` is the output of ``simulation.summarise``. Within each run, the
     product rows come first and the SHOP row last.
@@ -256,7 +257,9 @@ def write_policy_comparison(path: Path, comparisons: list[dict]) -> None:
                     ]
                 )
 
-# report.txt 
+
+# report.txt
+
 
 def _table(
     headers: Sequence[str], rows: Iterable[Sequence[Any]], left: int = 1
@@ -290,9 +293,9 @@ def _flatten(value: Any, prefix: str = "") -> list[tuple[str, str]]:
     elif isinstance(value, Path):
         # Don't leak the full local path into the report.
         if not value.is_absolute():
-            text = str(value)
+            text = value.as_posix()
         elif value.is_relative_to(Path.cwd()):
-            text = str(value.relative_to(Path.cwd()))
+            text = value.relative_to(Path.cwd()).as_posix()
         else:
             text = value.name
 

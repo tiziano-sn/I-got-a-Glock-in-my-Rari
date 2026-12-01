@@ -1,7 +1,14 @@
-"""Shared test helpers (pytest "fixtures"). Run all tests with:  python -m pytest
+"""Conftest.py contains the building blocks for the tests
+
+We run the tests with python -m pytest
 
 PAPER EXAMPLE (use it in any test; all money in cents)
--------------------------------------------------------
+
+To check that the simulation does its maths correctly, we invented a tiny shop
+(2 products, 3 days) and worked out every number BY HAND, on paper. The tests
+in test_simulation.py run this tiny shop through our real code and check that
+the computer gets exactly the same answers as the paper. If it does, we can
+trust it on the real shop with 8 products and 60 days.
 Products  P1: cost 100, price 250, initial stock 5
           P2: cost  50, price 100, initial stock 2
 Costs     holding 1 per unit per day, fixed order cost 100 per product order
@@ -35,6 +42,7 @@ import pytest
 
 @pytest.fixture
 def tiny_products() -> dict[str, dict]:
+    """This def creates and returns a tiny product catalog for the paper example."""
     return {
         "P1": {
             "name": "A",
@@ -53,7 +61,11 @@ def tiny_products() -> dict[str, dict]:
     }
 
 
+# turns the tiny demand into a fixture so that it can be used in any test. the fixture is a
+# function that returns the tiny demand array. the fixture is decorated with @pytest.fixture
+#  so that pytest knows to treat it as a fixture. the function is named tiny_demand and returns a numpy array of shape (3, 2) representing the demand for each product on each day.
+# the docstring explains what the fixture represents and how it can be used in tests.
 @pytest.fixture
 def tiny_demand() -> np.ndarray:
-    """Rows = days, columns = P1, P2 (sorted product_id order)."""
+    """this represents the demand for the paper example, in units sold per day per product. its equal for every test, so we can put it in conftest.py"""
     return np.array([[3, 1], [4, 7], [2, 0]])
