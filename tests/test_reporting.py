@@ -1,4 +1,4 @@
-"""Tests for inventory.reporting (output files and number formatting)."""
+"""Check reporting output files, number formatting, and recommendations."""
 
 import csv
 from pathlib import Path
@@ -37,7 +37,7 @@ def test_cents_to_text(cents: int, text: str) -> None:
 
 
 def test_historical_summary_layout_and_numbers(tmp_path: Path) -> None:
-    # P001: 90 days, 733 units, price 2.50, cost 1.20 (hand computed).
+  # Expected totals for 733 units over 90 days, priced at 2.50 with a unit cost of 1.20.
     by_product = [("P001", 90, 733, 733 / 90, 183250, 87960, 95290)]
     by_category = [("Snacks", 183250)]
     best = [("P001", "Crisps", 733, 183250), ("P002", "Cola", 10, 1500)]
@@ -61,7 +61,7 @@ def test_historical_summary_layout_and_numbers(tmp_path: Path) -> None:
     assert header[:7] == expected_header
     assert "section" in header
 
-    # The row starts with the line format of checks/expected_*.csv.
+    #     # Check the CSV column order and the decimal formatting of the exported values.
     assert "P001,90,733,8.14444444,1832.50,879.60,952.90,by_product" in (
         path.read_text(encoding="utf-8")
     )
@@ -143,7 +143,7 @@ def test_daily_simulation_columns_and_euros(tmp_path: Path) -> None:
     assert first["cogs"] == "4.80"
     assert first["holding_cost"] == "0.06"
     assert first["order_cost"] == "15.00"
-    # 1000 - 480 - 6 - 1500 = -986 cents
+ # Revenue minus goods, holding, and order costs: 1000 - 480 - 6 - 1500 = -986 cents.
     assert first["operating_result"] == "-9.86"
 
 
@@ -239,7 +239,7 @@ def test_report_recommends_highest_operating_result(tmp_path: Path) -> None:
 
     text = path.read_text(encoding="utf-8")
     assert "Recommended: run 2 (storage:unit_margin_descending, fixed_quantity)" in text
-    # Gap to runner-up: 8000 - 5000 cents = 30.00 EUR
+    #Run 2 has an operating result of EUR 80, which is EUR 30 higher than run 1.
     assert "30.00 EUR lower" in text
     assert "beats storage:product_id_ascending by 30.00 EUR" in text
     assert "80.00" in text
@@ -252,7 +252,7 @@ def test_report_recommends_highest_operating_result(tmp_path: Path) -> None:
 
 
 def test_report_recommendation_follows_data(tmp_path: Path) -> None:
-    """Swapping the numbers swaps the recommendation (nothing hard-coded)."""
+        """Check that the recommendation follows the results of the storage runs."""
     low = _measures(operating_result=5000)
     high = _measures(operating_result=8000)
     comparisons = [
@@ -279,14 +279,16 @@ def test_report_recommendation_follows_data(tmp_path: Path) -> None:
     write_report(path, comparisons, _config(), {}, ("a", "b"))
     text = path.read_text(encoding="utf-8")
     assert "Recommended: run 1 (storage:product_id_ascending, order_up_to)" in text
-    # The unconstrained run is better but not eligible; gap 9000 - 8000 cents.
+        # The best run with the storage limit earns EUR 80, compared with EUR 90 without it.
     assert "storage limit costs 10.00 EUR" in text
 
 
 def test_report_says_improves_when_storage_run_beats_unconstrained(
     tmp_path: Path,
 ) -> None:
-    """A negative 'cost' is reported as an improvement, with holding costs."""
+        """Check that the report shows a EUR 10 improvement with the storage limit
+    and compares holding costs for both runs.
+    """
     comparisons = [
         {
             "run_id": 1,
