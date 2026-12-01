@@ -1,5 +1,5 @@
 """SQLite storage for tables, imports, summaries and simulations runs.   OWNER: Isabel
-This specific module handles data validation and persistance besides the required SQL summaries. 
+This specific module handles data validation and persistance besides the required SQL summaries.
 Parameterised queries always use "?" placeholders , open connections
 with `with`, and imports and saved runs are wrapped in transactions.
 
@@ -8,7 +8,7 @@ When data is imported again, identical rows are skipped. In the case that a row 
 key as an existing row but different values, the import raises ValueError and
 is rolled back.
 
-The summary functions return product sales and revenue (units_and_revenue_by_product), 
+The summary functions return product sales and revenue (units_and_revenue_by_product),
 category revenue (revenue_by_category (JOIN)),
 best sellers for a date range (best_sellers), simulation run results (simulation_runs_summary), historical product
 summaries (historical_summary_by_product) and average daily demand (mean_daily_demand).
@@ -23,7 +23,7 @@ from typing import Any
 def create_tables(connection: sqlite3.Connection) -> None:
     """Create the four tables without removing any existing data.
 
-    Call this before importing data or saving a simulation run. 
+    Call this before importing data or saving a simulation run.
     Also, opening stock is the stock available before that morning's deliveries.
     Moreover, all stored monetary amounts are integer cents.
     """
@@ -349,7 +349,7 @@ def save_run(
     scenario = str(run_info["scenario"])
     seed = int(run_info["seed"])
     # The settings are stored as JSON and seed used for this run so they can be checked later.
-    
+
     config_json = json.dumps(run_info["config"], sort_keys=True)
 
     with connection:
