@@ -28,7 +28,8 @@ class ReplenishmentPolicy:
         self.threshold = threshold
 
     def order_quantity(self, stock: np.ndarray | int) -> np.ndarray:
-        """Units to order for end-of-day stock; order nothin (0) where stock >= threshold."""
+        """Units to order for end-of-day stock; order nothin (0) where stock >=
+        threshold."""
         return np.where(stock < self.threshold, self._quantity_when_below(stock), 0)
 
     def _quantity_when_below(self, stock: np.ndarray | int) -> np.ndarray | int:
@@ -50,7 +51,8 @@ class FixedQuantityPolicy(ReplenishmentPolicy):
 
 
 class OrderUpToPolicy(ReplenishmentPolicy):
-    """When stock is below the threshold, order just enough to get back up to the target."""
+    """When stock is below the threshold, order just enough to get back up to the
+    target."""
 
     name = "order_up_to"
 
