@@ -1,4 +1,6 @@
-"""End-to-end tests: the real sample data through config -> SQLite -> outputs."""
+"""End-to-end tests:
+the test_pipeline.py file checks that the whole test pipeline works together
+"""
 
 import shutil
 import sqlite3
@@ -18,7 +20,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 @pytest.fixture
 def project(tmp_path: Path) -> Path:
-    """A copy of data/ and config/storage.toml writing into tmp_path."""
+    """creates a temporary project folder with a copy of the data and config files,
+    so that tests can run without changing the original files."""
     shutil.copytree(ROOT / "data", tmp_path / "data")
     (tmp_path / "config").mkdir()
     shutil.copy(ROOT / "config" / "storage.toml", tmp_path / "config")
@@ -26,6 +29,8 @@ def project(tmp_path: Path) -> Path:
 
 
 def load(config_path: Path) -> tuple[dict, dict, list]:
+    """loads and validates the config, products, and sales data
+    from the given config path."""
     config = load_and_validate(config_path)
     paths = config["paths"]
     products, sales = validate_inputs(
@@ -37,6 +42,8 @@ def load(config_path: Path) -> tuple[dict, dict, list]:
 
 
 def simulate_once(config_path: Path) -> list[dict]:
+    """runs the simulation once and returns the comparisons with
+    the daily results."""
     config, products, sales = load(config_path)
     with closing(pipeline.connect(config["paths"]["database"])) as connection:
         pipeline.import_data(connection, products, sales)
@@ -45,6 +52,7 @@ def simulate_once(config_path: Path) -> list[dict]:
 
 
 def test_euros_to_cents_rounds_exactly() -> None:
+    """checks that the euros_to_cents function rounds correctly to the nearest cent."""
     assert pipeline.euros_to_cents(0.02) == 2
     assert pipeline.euros_to_cents(1.0) == 100
     assert pipeline.euros_to_cents(0.005) == 1  # half up
@@ -52,6 +60,8 @@ def test_euros_to_cents_rounds_exactly() -> None:
 
 
 def test_repeated_import_keeps_720_rows(project: Path) -> None:
+    """checks that importing the same products and sales data twice
+    does not add any new rows to the database."""
     config, products, sales = load(project)
     with closing(pipeline.connect(config["paths"]["database"])) as connection:
         assert pipeline.import_data(connection, products, sales) == (8, 720)
@@ -64,6 +74,7 @@ def test_repeated_import_keeps_720_rows(project: Path) -> None:
 
 
 def test_historical_summary_matches_checks_file(project: Path) -> None:
+    """checks that the historical summary by product matches the expected CSV file."""
     config, products, sales = load(project)
     date_range = pipeline.sales_date_range(sales)
     with closing(pipeline.connect(config["paths"]["database"])) as connection:
@@ -83,6 +94,8 @@ def test_historical_summary_matches_checks_file(project: Path) -> None:
 
 
 def test_six_runs_share_one_demand_array(project: Path) -> None:
+    """checks that the six runs of the simulation all use the same demand array,
+    so that the comparison is fair."""
     comparisons = simulate_once(project)
     assert len(comparisons) == 6  # 2 policies x (unconstrained + 2 rules)
     demands = {item["summary"]["SHOP"]["units_demanded"] for item in comparisons}
@@ -93,6 +106,8 @@ def test_six_runs_share_one_demand_array(project: Path) -> None:
 
 
 def test_same_seed_reproduces_results_and_runs_are_appended(project: Path) -> None:
+    """checks that the same seed reproduces the same results
+    and that runs are appended."""
     first = simulate_once(project)
     second = simulate_once(project)
     assert [c["summary"] for c in first] == [c["summary"] for c in second]
@@ -112,6 +127,7 @@ def test_same_seed_reproduces_results_and_runs_are_appended(project: Path) -> No
 
 
 def test_storage_capacity_holds_in_saved_runs(project: Path) -> None:
+    """checks that the storage capacity is never exceeded in any of the saved runs."""
     simulate_once(project)
     config = load_and_validate(project)
     with closing(sqlite3.connect(config["paths"]["database"])) as connection:
@@ -124,6 +140,8 @@ def test_storage_capacity_holds_in_saved_runs(project: Path) -> None:
 
 
 def test_initial_stock_above_capacity_is_rejected(project: Path) -> None:
+    """checks that the initial stock of products does not exceed
+    the storage capacity."""
     text = project.read_text(encoding="utf-8")
     project.write_text(
         text.replace("capacity_units = 300", "capacity_units = 10"), encoding="utf-8"
@@ -133,6 +151,10 @@ def test_initial_stock_above_capacity_is_rejected(project: Path) -> None:
         pipeline.check_capacity(config, products)
 
 
+# CLI means "command-line interface": you run the program by typing a command
+# in the terminal instead of clicking buttons. For example, typing
+#   python main.py --config config/storage.toml all
+# tells the computer: start our program, use these settings, and do everything.
 def run_cli(config_path: Path, command: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, str(ROOT / "main.py"), "--config", str(config_path), command],
@@ -143,6 +165,8 @@ def run_cli(config_path: Path, command: str) -> subprocess.CompletedProcess:
 
 
 def test_cli_all_writes_every_output_file(project: Path) -> None:
+    """checks that the CLI command "all" runs the whole pipeline
+    and writes all expected output files."""
     result = run_cli(project, "all")
     assert result.returncode == 0, result.stderr
     output = project.parent.parent / "results" / "storage"
@@ -158,12 +182,15 @@ def test_cli_all_writes_every_output_file(project: Path) -> None:
 
 
 def test_cli_rejects_invalid_config() -> None:
+    """checks that the CLI command rejects an invalid configuration file."""
     result = run_cli(ROOT / "validation" / "invalid_config.toml", "all")
     assert result.returncode == 1
     assert "Configuration error" in result.stderr
 
 
 def test_cli_invalid_sales_prevents_simulation(project: Path) -> None:
+    """checks that the CLI command rejects a sales file with a missing day,
+    preventing the simulation from running."""
     shutil.copy(
         ROOT / "validation" / "sales_missing_day.csv",
         project.parent.parent / "data" / "historical_sales.csv",
@@ -176,6 +203,7 @@ def test_cli_invalid_sales_prevents_simulation(project: Path) -> None:
 
 
 def test_cli_capacity_is_checked_before_import(project: Path) -> None:
+    """checks that the CLI command checks the storage capacity before importing data."""
     text = project.read_text(encoding="utf-8")
     project.write_text(
         text.replace("capacity_units = 300", "capacity_units = 10"), encoding="utf-8"
@@ -188,6 +216,9 @@ def test_cli_capacity_is_checked_before_import(project: Path) -> None:
 
 
 def test_cli_best_sellers_date_range_and_runs_summary(project: Path) -> None:
+    """checks that the CLI command can generate a best sellers report for a date range
+    and that the simulation runs summary CSV is created with the expected
+    number of lines."""
     result = run_cli(project, "all")
     assert result.returncode == 0, result.stderr
     assert "from 2026-01-01 to 2026-03-31" in result.stdout
