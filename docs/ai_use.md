@@ -1,29 +1,39 @@
 # AI-use statement
 
 ## How we used AI tools
-- **Claude Code** was used to divide the work among the group members based on an already existing structure that we created.
-- It helped implement the integration and output code (`inventory/pipeline.py`, the
-  remaining `main.py` commands, `inventory/reporting.py`, and the adapter that connects
-  `storage.allocate()` to the engine), and drafted the README, this documentation and
-  some tests.
-- It was also used to write the settings for the automatic code checks in
-  `pyproject.toml`: the ruff settings (style and common-bug checks) and the mypy
-  settings (type checks). This is separate from the unit tests.
-- We did not accept the output unchecked. We ran the full test suite
-  (`python -m pytest`), ran `python main.py --config config/storage.toml all`, and
-  compared the historical figures with `checks/expected_historical_by_product.csv`.
-  We also read the generated code so that every member can explain it without AI in
-  the oral exam.
-- We used ai to help us use github for the members that had never touched it before, it polished the code and helped with debugging.
+
+We used Claude Code throughout the project. We had already designed the structure of
+the program ourselves, and Claude Code helped us divide that work among the group
+members.
+
+It helped us implement the integration and output code: `inventory/pipeline.py`, the
+remaining `main.py` commands, `inventory/reporting.py`, and the adapter that connects
+`storage.allocate()` to the engine. It drafted the README, a first version of the
+documentation (which Szonja then checked and edited), and some of the tests.
+
+It also wrote the settings for the automatic code checks in `pyproject.toml`: ruff for
+style and common bugs, and mypy for types. These checks are separate from the unit
+tests.
+
+Some of us had never used GitHub before, and Claude Code helped them get started. We
+also used it to clean up the code and to debug it.
+
+We checked its output before accepting it. We ran the full test suite
+(`python -m pytest`), ran `python main.py --config config/storage.toml all`, and
+compared the historical figures with `checks/expected_historical_by_product.csv`. We
+also read the generated code, so that each of us can explain it in the oral exam
+without AI.
 
 ## Example we corrected or verified
-During integration, the AI's cross-check of the module interfaces found a mismatch
-between two parts of our own code. `simulation.daily_rows()` produced money keys
-`revenue`, `cogs`, `holding_cost` and `order_cost`, while `database.save_run()` reads
-`revenue_cents`, `cogs_cents`, `holding_cost_cents` and `order_cost_cents` (the column
-names of `daily_results`). The unit tests of both modules passed on their own, but
-saving a real run would have raised a `KeyError`. We checked this by reading
-`_to_daily_row_tuple` in `database.py`. We then fixed it by renaming the money keys in
-`daily_rows()` to `*_cents`, and updated `test_daily_rows_shape` in
-`tests/test_simulation.py` to expect the new keys. After the change, the whole suite
-passed again.
+
+While we were integrating the modules, Claude Code cross-checked their interfaces and
+found a mismatch between two parts of our own code. `simulation.daily_rows()` produced
+the money keys `revenue`, `cogs`, `holding_cost` and `order_cost`, but
+`database.save_run()` reads `revenue_cents`, `cogs_cents`, `holding_cost_cents` and
+`order_cost_cents`, the column names of `daily_results`. Each module passed its own
+unit tests, yet saving a real run would have raised a `KeyError`.
+
+We confirmed the problem by reading `_to_daily_row_tuple` in `database.py`. We then
+renamed the money keys in `daily_rows()` to `*_cents` and updated
+`test_daily_rows_shape` in `tests/test_simulation.py` to expect the new names. After
+the change, the whole test suite passed again.
