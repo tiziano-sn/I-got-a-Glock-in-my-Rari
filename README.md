@@ -172,7 +172,7 @@ A conflicting import means either:
 - An existing `product_id` has a different name, category, price, cost, or initial stock.
 - An existing `(date, product_id)` pair has a different `units_sold` value.
 
-Each import runs in a single transaction. If a conflict occurs, the entire import rolls back and nothing is saved. Repeated imports of the sample files leave the database at 720 sales records. 
+Each import runs in a single transaction. If a conflict occurs, the entire import rolls back and nothing is saved. Repeated imports of the sample files leave the database at 720 sales records.
 
 Each simulation run gets a new `run_id` and stores its policy, scenario, seed, and effective configuration (as JSON) in `simulation_runs` so the SQL run summary accumulates across runs.
 
