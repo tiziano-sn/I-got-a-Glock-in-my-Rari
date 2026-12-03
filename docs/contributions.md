@@ -15,6 +15,8 @@ that left no commit.
 | Pieter | Integration on the `integration-pipeline` branch, squash-merged by Tiziano as PR #6: `inventory/pipeline.py`, the `import`/`summary`/`simulate`/`all` commands in `main.py`, `inventory/reporting.py`, `make_order_limiter` in `storage.py`, the `*_cents` key fix in `simulation.daily_rows()`, and removal of redundant code (`load.py`, simpler `database.py` save functions, `storage.ALLOCATION_RULES`). He wrote this with Claude Code, then directed, checked and adapted it (see `ai_use.md`). README rewrite. Added the specification PDF | `test_pipeline.py`, `test_reporting.py`, extended `test_storage.py` (PR #6) | The interfaces of every module while integrating them in PR #6 (`config`, `database`, `storage`, `simulation`, `validation`) |
 | Szonja | Explanatory comments and clearer docstrings in `inventory/policies.py` and `inventory/reporting.py` (merged in PR #14) | Comments in `test_policies.py` and `test_storage.py` (PR #14) | Tiziano's `policies.py`, Pieter's `reporting.py`, and the tests for policies and storage: her `CHECK` notes in those files mark edge cases and assumptions to verify |
 
+Presentation slides: see `docs/slides.pdf`.
+
 We used Claude Code throughout the project, not only for the integration work; see
 `ai_use.md` for details.
 
