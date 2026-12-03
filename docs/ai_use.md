@@ -30,7 +30,4 @@ passed again.
 ## Individual members
 <!-- Each member who used AI tools for their own part: add one or two sentences on
      what you used it for and one output you corrected or verified. -->
-- Matthew: TODO
-- Isabel: TODO
-- Tiziano: TODO
-- Trinidad: TODO
+- Szonja: Used Claude to review the early module plans against the specification, which flagged risks such as float-to-cents rounding and SQLite connection handling.
