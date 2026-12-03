@@ -21,23 +21,27 @@ def _check_int(value: object, name: str, minimum: int) -> None:
 class ReplenishmentPolicy:
     """Base class: decides when to order; subclasses decide how much."""
 
-    name = "base"
+    name = "base"  # each subclass overrides this; used as the dict key and in reports
 
     def __init__(self, threshold: int) -> None:
         _check_int(threshold, "threshold", minimum=0)
         self.threshold = threshold
 
     def order_quantity(self, stock: np.ndarray | int) -> np.ndarray:
-        """Units to order for end-of-day stock; order nothin (0) where stock >=
+        """Units to order for end-of-day stock; order nothing (0) where stock >=
         threshold."""
+        # np.where works per product: subclass quantity where stock is below threshold,
+        # otherwise 0
+        # a single input returns a 0-d array
         return np.where(stock < self.threshold, self._quantity_when_below(stock), 0)
 
     def _quantity_when_below(self, stock: np.ndarray | int) -> np.ndarray | int:
+        # placeholder that every subclass must override
         raise NotImplementedError
 
 
 class FixedQuantityPolicy(ReplenishmentPolicy):
-    """When stock is below the threshold, always order the same amount.."""
+    """When stock is below the threshold, always order the same amount."""
 
     name = "fixed_quantity"
 
@@ -47,6 +51,7 @@ class FixedQuantityPolicy(ReplenishmentPolicy):
         self.quantity = quantity
 
     def _quantity_when_below(self, stock: np.ndarray | int) -> int:
+        # one number, np.where repeats it for every product
         return self.quantity
 
 
@@ -58,15 +63,23 @@ class OrderUpToPolicy(ReplenishmentPolicy):
 
     def __init__(self, threshold: int, target: int) -> None:
         super().__init__(threshold)
+        # target >= threshol, so stocj below that threshold always gives a positive
+        # order
         _check_int(target, "target", minimum=threshold)
         self.target = target
 
     def _quantity_when_below(self, stock: np.ndarray | int) -> np.ndarray | int:
+        # Gap to the target, per product
+        # CHECK: stock must be an int array; float stock gives float orders
         return self.target - stock
 
 
 def build_policies(policy_config: dict) -> dict[str, ReplenishmentPolicy]:
     """Set up both policies using the [policies] part of the config file."""
+    # returns {"fixed_quantity": ..., "order_up_to": ...}. keyed by each policy's name
+    # A missing key raises a bare KeyError (e.g. 'quantity')
+    # Fine if the config is validated before this; otherwise catch it and give a clear
+    # message.
     fixed = policy_config["fixed_quantity"]
     up_to = policy_config["order_up_to"]
     policies = [
