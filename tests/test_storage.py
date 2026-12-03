@@ -1,4 +1,4 @@
-"""Tests for inventory/storage.py (extension B).  OWNER: Trinidad
+"""Tests for inventory/storage.py (extension B).
 
 Covered: request exactly equal to free space, free space 0, request above
 free space, the two rules prioritising different products, equal-margin
@@ -6,6 +6,8 @@ ties, initial stock above capacity, the array adapter for the engine, and
 full simulations where total stock never exceeds capacity on any day.
 """
 
+# Tests for storage.py: initial-stock check, allocate(), the array limiter, and full
+# simulations. Pure test file: no BUGs found, a few CHECKs
 import numpy as np
 import pytest
 
@@ -13,9 +15,11 @@ from inventory.policies import FixedQuantityPolicy, OrderUpToPolicy
 from inventory.simulation import run_simulation
 from inventory.storage import allocate, check_initial_stock, make_order_limiter
 
+# both allocation rules from storage.toml; looped over in the simulation tests
 RULES = ("product_id_ascending", "unit_margin_descending")
 
 
+# check_inital_stock: boundary trio 270 < 300, 300 = 300 (ok), 301 > 300 -> error
 def test_initial_stock_below_capacity():
     """Accept initial stock below capacity."""
     products = {
@@ -49,6 +53,9 @@ def test_initial_stock_above_capacity():
 
 def test_allocate_by_product_id():
     """Allocate limited space by ascending product ID."""
+    # free = 300 - 270 = 30. Margins: P001 = 100, P002 = 300.
+    # requested lists P002 first on purpose: order must come from the rule, not the
+    # dict.
     products = {
         "P001": {"purchase_cost": 100, "selling_price": 200},
         "P002": {"purchase_cost": 100, "selling_price": 400},
@@ -69,6 +76,7 @@ def test_allocate_by_product_id():
 
 def test_allocate_by_unit_margin():
     """Prioritise the product with the highest unit margin."""
+    # Same numbers as above; P002 (higher margin) is served first
     products = {
         "P001": {"purchase_cost": 100, "selling_price": 200},
         "P002": {"purchase_cost": 100, "selling_price": 400},
@@ -89,6 +97,7 @@ def test_allocate_by_unit_margin():
 
 def test_allocate_exact_free_space():
     """Approve all requested units when they exactly fit."""
+    # 20 + 10 = 30 = free space, so both rules approve everything
     products = {
         "P001": {"purchase_cost": 100, "selling_price": 200},
         "P002": {"purchase_cost": 100, "selling_price": 400},
@@ -104,6 +113,7 @@ def test_allocate_exact_free_space():
 
 def test_allocate_no_free_space():
     """Approve zero units when storage is full."""
+    # stock 180 + 120 = 300 = capacity, so no free space is 0
     products = {
         "P001": {"purchase_cost": 100, "selling_price": 200},
         "P002": {"purchase_cost": 100, "selling_price": 400},
@@ -119,6 +129,7 @@ def test_allocate_no_free_space():
 
 def test_allocate_equal_margins():
     """Break equal-margin ties by ascending product ID."""
+    # both margins = 100 -> tie broken by ascending product ID (rule from README)
     products = {
         "P001": {"purchase_cost": 100, "selling_price": 200},
         "P002": {"purchase_cost": 200, "selling_price": 300},
@@ -141,6 +152,7 @@ def test_allocate_equal_margins():
 
 # Product "A" sorts first but "B" has the higher margin (300 vs 100), so the
 # two rules disagree whenever space is short.
+# dict lists B before A on purpose: the limiter must sort IDs itself
 LIMITER_PRODUCTS = {
     "B": {"purchase_cost": 100, "selling_price": 400, "initial_stock": 4},
     "A": {"purchase_cost": 100, "selling_price": 200, "initial_stock": 5},
@@ -162,9 +174,11 @@ def test_limiter_returns_sorted_int_array_matching_allocate():
     assert result_id.tolist() == [4, 1]
     # margin: B gets all 5, A nothing left
     assert result_margin.tolist() == [0, 5]
+    # CHECK: int64 holds only if storage.py sets the dtype explicitly
     assert result_id.dtype == np.int64
     assert result_margin.dtype == np.int64
 
+    # cross-check: the array adopter must agree with allocate() on dicts
     for rule, result in (
         ("product_id_ascending", result_id),
         ("unit_margin_descending", result_margin),
@@ -188,6 +202,9 @@ def test_limiter_passes_orders_through_when_they_fit():
 
 def test_limiter_unknown_rule_raises():
     """An unknown rule is rejected (by allocate) when the limiter is used."""
+    # CHECK: the error comes when the limiter is called, not when it is built.
+    # If allocate() returns early when orders fit, a typo in the config rule could go
+    # unnoticed in a run where space never binds. Validate up front.
     limiter = make_order_limiter(LIMITER_PRODUCTS, 10, "largest_first")
     with pytest.raises(ValueError, match="Unknown allocation rule"):
         limiter(np.array([4, 6]), np.array([3, 2]))
@@ -209,6 +226,9 @@ def test_simulation_never_exceeds_capacity():
     capacity = 15
     policy = OrderUpToPolicy(threshold=4, target=8)
 
+    # Sanity check: proves the test is not vacuous (no limiter -> capacity broken).
+    # CHECK: 4th/5th args are positional (1, 100). 100 = order cost in cents;
+    # confirm what 1 is in simulation.py. Keyword args would be clearer.
     # Sanity check: without the limit the policy would break capacity
     # (day 1: closing 1+1+1 = 3, orders 7+7+7 = 21 -> 24 > 15).
     free = run_simulation(products, demand, policy, 1, 100)
@@ -218,10 +238,12 @@ def test_simulation_never_exceeds_capacity():
         limiter = make_order_limiter(products, capacity, rule)
         result = run_simulation(products, demand, policy, 1, 100, limiter)
 
+        # Check 1 (spec: "enforce capacity before ordering"): closing + orders
         total_after_orders = result.closing_stock.sum(axis=1) + result.ordered.sum(
             axis=1
         )
         assert (total_after_orders <= capacity).all()
+        # Check 2: (spec: "units arriving the next morning"): opening +received
         # next morning: opening stock + deliveries never exceed capacity
         morning = result.opening_stock.sum(axis=1) + result.received.sum(axis=1)
         assert (morning <= capacity).all()
@@ -247,6 +269,7 @@ def test_binding_rules_differ_and_order_cost_only_for_real_orders():
       unit_margin: open [2, 2] + recv [0, 5] -> sell 1, 1 -> close [1, 6],
         free 2, policy asks [5, 0] -> [2, 0]
     """
+    # docsting trace verified by hand: all numbers match
     demand = np.array([[3, 2], [1, 1]])
     policy = FixedQuantityPolicy(threshold=3, quantity=5)
 
@@ -270,6 +293,8 @@ def test_binding_rules_differ_and_order_cost_only_for_real_orders():
     assert by_id.product_ids == ["A", "B"]
     assert by_id.ordered.tolist() == [[5, 0], [0, 2]]
     assert by_id.closing_stock.tolist() == [[2, 2], [6, 1]]
+    # Spec rule: fixed cost only for approved units > 0. On day 1 B asks for 5 but gets
+    # 0 under product_id, so no cost is charged for it.
     assert by_id.order_cost.tolist() == [[100, 0], [0, 100]]
 
     assert by_margin.ordered.tolist() == [[0, 5], [2, 0]]
