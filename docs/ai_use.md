@@ -1,10 +1,7 @@
 # AI-use statement
 
 ## How we used AI tools
-- **Claude Code** (Anthropic) was used during integration to review the existing
-  modules against the course specification. It checked, among other things, the daily
-  event order, the strict below-threshold trigger, the same demand array for all
-  policies, and the reporting of final-day orders.
+- **Claude Code** was used to divide the work among the group members based on an already existing structure that we created.
 - It helped implement the integration and output code (`inventory/pipeline.py`, the
   remaining `main.py` commands, `inventory/reporting.py`, and the adapter that connects
   `storage.allocate()` to the engine), and drafted the README, this documentation and
@@ -17,6 +14,7 @@
   compared the historical figures with `checks/expected_historical_by_product.csv`.
   We also read the generated code so that every member can explain it without AI in
   the oral exam.
+- We used ai to help us use github for the members that had never touched it before, it polished the code and helped with debugging.
 
 ## Example we corrected or verified
 During integration, the AI's cross-check of the module interfaces found a mismatch
@@ -29,8 +27,3 @@ saving a real run would have raised a `KeyError`. We checked this by reading
 `daily_rows()` to `*_cents`, and updated `test_daily_rows_shape` in
 `tests/test_simulation.py` to expect the new keys. After the change, the whole suite
 passed again.
-
-## Individual members
-<!-- Each member who used AI tools for their own part: add one or two sentences on
-     what you used it for and one output you corrected or verified. -->
-- Szonja: Used Claude to review the early module plans against the specification, which flagged risks such as float-to-cents rounding and SQLite connection handling.
