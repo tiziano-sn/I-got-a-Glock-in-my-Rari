@@ -1,30 +1,29 @@
 # Small Business Inventory and Profit Simulator
 
-A command-line app that runs a fictional shop with eight products. It helps answer two questions:
+A command-line app that runs a fictional shop with eight products. It helps us answer two questions:
 
 - When should we order more stock?
 - Which ordering method makes the most money?
 
-The app checks your data, saves it in SQLite, summarises past sales, generates future demand with NumPy, and compares two ordering policies.
+The app checks our data, saves it in SQLite, summarises past sales, generates future demand with NumPy, and compares two ordering policies.
 
-Basically, it lets us make shop-management mistakes without spending real money. A useful business feature.
+It lets us make shop-management mistakes without spending real money, making it a valuable business feature.
 
 ## The storage challenge
 
-This project uses **Extension B: storage constraint**.
+In our project, we chose to use **Extension B: storage constraint**.
 
-Each item takes up one storage unit. If the requested orders would exceed the storage limit, the app reduces them using one of two rules:
+Each item takes up one storage unit. If the requested orders exceed the storage limit, the app reduces them using one of two rules:
 
 - **Product ID order:** give priority to products with lower IDs.
 - **Highest margin first:** give priority to products with the highest profit per unit.
 
-Both rules are compared with an unlimited-storage run. Every run uses the same demand, so the comparison is fair.
+Both rules are compared against an unlimited-storage run using identical daily demand.
 
-Sadly, “just put it in the corridor” is not an available storage policy.
 
 ## Requirements
 
-You need **Python 3.11 or later**. The project was tested with Python 3.12.3 and 3.13.2.
+Our project was tested with Python 3.12.3 and 3.13.2.
 
 Dependencies are pinned in `requirements.txt`:
 
@@ -62,7 +61,7 @@ pip install -r requirements.txt
 
 Every command needs `--config PATH`.
 
-Use **`config/storage.toml`** for this submission. The other configuration files—`core.toml`, `promotion.toml`, and `policy_tuning.toml`—are course examples for other extensions.
+Use **`config/storage.toml`**
 
 Paths in the TOML file's `[files]` section are relative to the **configuration file's folder**, not the folder where you run the command.
 
@@ -86,7 +85,7 @@ The submission configuration uses:
 
 ## Running the app
 
-For the full demonstration, run:
+For the entire pipeline, run:
 
 ```bash
 python main.py --config config/storage.toml all
@@ -117,18 +116,16 @@ python main.py --config config/storage.toml summary --start 2026-02-01 --end 202
 
 Without these dates, it uses the full sales history.
 
-The app exits with:
+Exit codes:
 
-- **`0`** when successful.
-- **`1`** when something goes wrong, such as invalid data, a configuration problem, conflicting imports, or a database or file error.
+- **`0`** success
+- **`1`** validation, configuration, import conflict or a database/file error
 
-Initial stock above the storage limit is rejected before importing. Error messages explain the problem, and invalid CSV records are listed in `validation_report.txt`.
+Initial stock above the storage limit is rejected before import, and invalid CSV rows are logged in `validation_report.txt`.
 
-## What gets simulated?
+## Our simulation scenarios
 
-The app uses SQL `AVG` to calculate each product's historical average daily sales. It then generates a **60-day × 8-product demand array** using a Poisson distribution and the configured random seed.
-
-All six runs use that same demand:
+The app uses SQL `AVG` to calculate each product's historical average daily sales, then generates a **60-day × 8-product Poisson demand array** from the configured random seed. All six runs use this identical demand series:
 
 | Ordering policy | Scenario |
 |---|---|
@@ -138,8 +135,6 @@ All six runs use that same demand:
 | `order_up_to` | `unconstrained` |
 | `order_up_to` | `storage:product_id_ascending` |
 | `order_up_to` | `storage:unit_margin_descending` |
-
-Using the same demand means one policy cannot win simply because it got luckier customers.
 
 ## Reproducing the submitted results
 
@@ -158,17 +153,12 @@ python main.py --config config/storage.toml all
 
 The delete command above is for macOS/Linux.
 
-The same inputs, configuration, and seed produce the same simulation numbers. Output files in `results/storage/` are rewritten each time.
+The same inputs, configuration, and seed produce the same simulation numbers. Output files in `results/storage/` are rewritten each time, and only the run timestamps (`created_at`) change on re-runs.
 
-Note: Only the run timestamps (`created_at`) change when you re-run the simulation.
+To check the historical totals, compare the `by_product` section of `historical_summary.csv` with `checks/expected_historical_by_product.csv`.
 
-To check the historical totals, compare the `by_product` section of `historical_summary.csv` with:
 
-```text
-checks/expected_historical_by_product.csv
-```
-
-## What gets replaced, skipped, or saved?
+## Database and file behaviour
 
 | Data | Behaviour |
 |---|---|
@@ -182,11 +172,9 @@ A conflicting import means either:
 - An existing `product_id` has a different name, category, price, cost, or initial stock.
 - An existing `(date, product_id)` pair has a different `units_sold` value.
 
-Each import runs in one transaction. If a conflict occurs, the whole import is cancelled. The database does not quietly rewrite history.
+Each import runs in a single transaction. If a conflict occurs, the entire import rolls back and nothing is saved. Repeated imports of the sample files leave the database at 720 sales records.
 
-Repeated imports of the sample files leave the database at **720 sales records**.
-
-Each simulation run gets a new `run_id`. Its policy, scenario, seed, and effective configuration are saved in `simulation_runs`. The configuration is stored as JSON, and the SQL run summary includes earlier runs too.
+Each simulation run gets a new `run_id` and stores its policy, scenario, seed, and effective configuration (as JSON) in `simulation_runs` so the SQL run summary accumulates across runs.
 
 ## Running the tests
 
@@ -206,15 +194,13 @@ The tests cover:
 - Orders placed on the final day.
 - Storage limits, including exactly enough space, no space, and too much initial stock.
 
-The aim is simple: stock should follow the rules of arithmetic, even when customers do not follow a predictable shopping schedule.
+The tests verify that stock conservation, next-day order arrivals, and storage caps hold under random daily demand.
 
 ## Trying invalid inputs
 
-The `validation/` folder contains deliberately invalid examples.
+The `validation/` folder contains deliberately invalid test files. Test one invalid file at a time while keeping the other input file valid; each case should fail validation before any simulation runs.
 
-Test **one invalid file at a time**, keeping the other input file valid. These examples should fail validation and must not reach the simulation.
-
-First, copy the submission configuration:
+Copy the submission configuration:
 
 ```bash
 cp config/storage.toml config/try_invalid.toml
@@ -232,7 +218,7 @@ Run:
 python main.py --config config/try_invalid.toml validate
 ```
 
-The app should exit with code `1` and list the problems in `results/storage/validation_report.txt`.
+The command should exit with code `1` and list the problems in `results/storage/validation_report.txt`.
 
 | Invalid file | Path setting to change | Expected error |
 |---|---|---|
@@ -242,19 +228,19 @@ The app should exit with code `1` and list the problems in `results/storage/vali
 | `sales_unknown_product.csv` | `historical_sales` | Row 2 refers to unknown product P999. P001 is also missing for that date. |
 | `products_zero_cost.csv` | `products` | Row 2 has a purchase cost of `0.00`, which must be positive. The sales file is not checked because the product catalogue is invalid. |
 
-The invalid configuration can be tested directly because its paths are already correct relative to `validation/`:
+You can test the invalid configuration directly because its paths are already relative to `validation/`:
 
 ```bash
 python main.py --config validation/invalid_config.toml validate
 ```
 
-Expected message:
+Expected output:
 
 ```text
 Configuration error: [simulation] days must be >= 1, got 0
 ```
 
-After testing, delete `config/try_invalid.toml`. Run the valid configuration again to restore a valid validation report.
+Delete `config/try_invalid.toml` when finished. Run the valid configuration again to restore a valid validation report.
 
 **To check repeated imports**, run this command twice without deleting the database:
 
@@ -262,9 +248,7 @@ After testing, delete `config/try_invalid.toml`. Run the valid configuration aga
 python main.py --config config/storage.toml import
 ```
 
-There should still be 720 historical records, with unchanged totals.
-
-That is different from duplicate rows **inside one CSV file**, which validation rejects.
+The database will stay at 720 historical records with unchanged totals (unlike duplicate rows within a single CSV file, which fail validation)
 
 ## Input files
 
@@ -293,23 +277,19 @@ One row per product per day.
 | `product_id` | Text | Must exist in the product catalogue |
 | `units_sold` | Whole number | Zero or more |
 
-Each `(date, product_id)` pair must be unique.
+Each `(date, product_id)` pair must be unique, and every product must have a row for each day between the first and late date (enter `0` for days with no sales; missing rows are rejected as incomplete data)
 
-Every product needs a record for **every day** between the first and last date. If nothing sold, enter `0`. A missing row is treated as missing data, not zero sales.
-
-At least **30 days** are required. The sample contains 90 days, from 2026-01-01 to 2026-03-31:
-
-**90 days × 8 products = 720 rows.**
+At least **30 days** are required. The sample contains 90 days, from 2026-01-01 to 2026-03-31 across 8 products (720 rows total).
 
 ### Money and rounding
 
-Money is stored and calculated in **integer cents**. For example, €1.20 becomes 120 cents.
+Money is stored and calculated in **integer cents**. (E.g. €1.20 becomes 120 cents.)
 
 CSV money values are converted using `Decimal`. Values with more than two decimal places are rejected.
 
 The two cost settings in the TOML file are also converted using `Decimal`, with `ROUND_HALF_UP` rounding.
 
-Mean daily demand and fulfilment rates use floating-point numbers. Output files display money in euros with two decimal places.
+Mean daily demand and fulfilment rates use floating-point numbers while output files display money in euros with two decimal places.
 
 ## Output files
 
@@ -324,7 +304,7 @@ Results are written to `results/storage/`.
 | `simulation_runs_summary.csv` | SQL summary of all saved simulation runs, including earlier runs |
 | `report.txt` | Readable comparison, recommendation, assumptions, limitations, seed, and effective configuration |
 
-In `historical_summary.csv`, the `section` column identifies the summary:
+In `historical_summary.csv`, the `section` column separates the three summary views:
 
 - `by_product`: units sold and revenue.
 - `by_category`: revenue calculated with a SQL JOIN.
@@ -332,15 +312,13 @@ In `historical_summary.csv`, the `section` column identifies the summary:
 
 In `daily_simulation.csv`, opening stock is measured **before that morning's deliveries**. Each row also includes received stock, demand, units sold, lost sales, closing stock, and orders placed.
 
-`policy_comparison.csv` includes revenue, cost of goods sold, gross profit, holding costs, ordering costs, operating result, units sold and lost, fulfilment rate, final stock, final inventory value, and outstanding orders.
+`policy_comparison.csv` reports revenue, cost of goods sold, gross profit, holding and ordering costs, operating result, units sold and lost, fulfilment rate, final stock, final inventory value, and outstanding orders.
 
 The saved-run summary joins `simulation_runs` with `daily_results`.
 
-**If a run fails**, earlier output files stay in place; only `validation_report.txt` is rewritten. Check the report before treating existing results as fresh.
+**If a run fails**, earlier output files stay in place and only `validation_report.txt` is rewritten, so check it before assuming existing files are from the latest run.
 
-Historical summaries and average demand use **all sales records in the database**. If you change the input CSV files and want a clean start, delete `working/inventory.sqlite` before importing again. Otherwise, changed existing rows are rejected as conflicts.
-
-The database is created automatically, is not committed to git, and can be deleted when you want to reset the saved data.
+Historical summaries and average demand use all sales records in `working/inventory.sqlite`. The database is created automatically (and ignored by git), so delete it before re-importing if you modify the input CSV files or want to reset saved runs without triggering row conflicts.
 
 ## Project layout
 
