@@ -160,6 +160,8 @@ The delete command above is for macOS/Linux.
 
 The same inputs, configuration, and seed produce the same simulation numbers. Output files in `results/storage/` are rewritten each time.
 
+Note: Only the run timestamps (`created_at`) change when you re-run the simulation.
+
 To check the historical totals, compare the `by_product` section of `historical_summary.csv` with:
 
 ```text
