@@ -23,7 +23,7 @@ Both rules are compared against an unlimited-storage run using identical daily d
 
 ## Requirements
 
-Our project was tested with Python 3.12.3 and 3.13.2.
+You need Python 3.12 or later (numpy 2.5.4 does not support Python 3.11). Our project was tested with Python 3.12.3 and 3.13.2.
 
 Dependencies are pinned in `requirements.txt`:
 

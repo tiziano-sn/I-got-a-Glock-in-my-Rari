@@ -3,7 +3,7 @@
 
 # --- Ruff: linter and formatter ---------------------------------------------
 [tool.ruff]
-target-version = "py311"
+target-version = "py312"
 line-length = 88
 
 [tool.ruff.lint]
@@ -17,7 +17,7 @@ select = ["E", "W", "F", "I", "B", "UP"]
 
 # --- mypy: type checker -----------------------------------------------------
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.12"
 # Also check the body of functions that have no type hints.
 check_untyped_defs = true
 warn_unused_ignores = true
