@@ -9,8 +9,6 @@ The app checks your data, saves it in SQLite, summarises past sales, generates f
 
 Basically, it lets us make shop-management mistakes without spending real money. A useful business feature.
 
-
-
 ## The storage challenge
 
 This project uses **Extension B: storage constraint**.
