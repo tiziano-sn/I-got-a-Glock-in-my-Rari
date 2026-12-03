@@ -12,6 +12,9 @@ must also review another member's work.
 | Pieter | Integration: `inventory/pipeline.py`, the `import`/`summary`/`simulate`/`all` commands in `main.py`, `inventory/reporting.py`, `make_order_limiter` in `storage.py`, README and docs. Done with AI assistance (see `ai_use.md`). | — |
 | Szonja | design note `docs/design_note.md`, AI-use statement `ai_use.md`, presentation slides, representative outputs in results | `test_pipeline.py`, `test_reporting.py` |
 
+We used Claude Code throughout the project, not only for the integration work; see
+`ai_use.md` for details.
+
 ## Shared design decisions
 - **Integer cents** for every stored and simulated amount (`1.20` → `120`). Converted
   with `Decimal`, never `float`, and shown in euros with 2 decimals only in outputs.
