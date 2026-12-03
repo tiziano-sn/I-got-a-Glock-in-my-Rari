@@ -1,6 +1,6 @@
-"""Tests for inventory/simulation.py and demand.py.   OWNER: Tiziano
+"""Tests for simulation and demand generation.   OWNER: Tiziano
 
-Expected numbers come from the paper example in conftest.py.
+The paper example in conftest.py provides the expected totals and daily quantities.
 """
 
 import numpy as np
@@ -48,7 +48,8 @@ def test_paper_example_daily_quantities(tiny_products, tiny_demand):
 
 def test_orders_arrive_next_morning(tiny_products, tiny_demand):
     result = simulate(tiny_products, tiny_demand)
-    assert result.received[0].tolist() == [0, 0]  # nothing pending on day 1
+    # No deliveries are due on the first morning.
+    assert result.received[0].tolist() == [0, 0]
     assert (result.received[1:] == result.ordered[:-1]).all()
 
 
@@ -56,8 +57,10 @@ def test_final_day_order_is_outstanding_not_stock(tiny_products, tiny_demand):
     result = simulate(tiny_products, tiny_demand)
     summary = summarise(result, tiny_products)
     assert summary["P1"]["outstanding_order"] == 5
-    assert summary["P1"]["final_stock"] == 1  # the 5 ordered units never arrived
-    assert result.order_cost[-1].tolist() == [100, 0]  # but they were charged
+    # the 5 units ordered on the last day are still on the way
+    assert summary["P1"]["final_stock"] == 1
+    # but the 100 cent fee is charged anyway, when the order is placed
+    assert result.order_cost[-1].tolist() == [100, 0]
 
 
 @pytest.mark.parametrize(
@@ -104,7 +107,8 @@ def test_demand_is_reproducible_non_negative_integers():
     assert np.issubdtype(first.dtype, np.integer) and (first >= 0).all()
     assert np.array_equal(first, generate_demand(means, days=60, seed=2026))
     assert not np.array_equal(first, generate_demand(means, days=60, seed=7))
-    assert first[:, 0].mean() > first[:, 1].mean()  # column 0 is P1 (sorted)
+    # P1 comes first by ID and has the higher expected daily demand.
+    assert first[:, 0].mean() > first[:, 1].mean()
 
 
 def test_order_limiter_hook_replaces_requested_orders(tiny_products, tiny_demand):
